@@ -28,15 +28,11 @@ export default function BlogDetail({ blog, comments = [], isLiked = false, recen
         }
         return initialLang || 'tr';
     });
-    const [liked, setLiked] = useState(isLiked);
-    const [likesCount, setLikesCount] = useState(blog.likes_count || 0);
     const [likeProcessing, setLikeProcessing] = useState(false);
     const [commentSuccessMsg, setCommentSuccessMsg] = useState(null);
 
-    useEffect(() => {
-        setLiked(isLiked);
-        setLikesCount(blog.likes_count || 0);
-    }, [isLiked, blog.likes_count]);
+    const liked = Boolean(isLiked);
+    const likesCount = Number(blog.likes_count ?? 0);
 
     // Comment form
     const { data, setData, post, processing, errors, reset } = useForm({
@@ -72,16 +68,10 @@ export default function BlogDetail({ blog, comments = [], isLiked = false, recen
         if (likeProcessing) return;
         setLikeProcessing(true);
 
-        router.post(`/blog/${blog.slug}/like`, {}, {
+        router.post(`/blog/${activeSlug}/like`, {}, {
             preserveScroll: true,
-            onSuccess: () => {
-                setLiked(!liked);
-                setLikesCount(prev => liked ? Math.max(0, prev - 1) : prev + 1);
-                setLikeProcessing(false);
-            },
-            onError: () => {
-                setLikeProcessing(false);
-            },
+            only: ['blog', 'isLiked'],
+            onFinish: () => setLikeProcessing(false),
         });
     };
 
