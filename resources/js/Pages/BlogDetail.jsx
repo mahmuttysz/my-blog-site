@@ -81,7 +81,11 @@ export default function BlogDetail({ blog, comments = [], isLiked = false, recen
             preserveScroll: true,
             onSuccess: () => {
                 reset();
-                setCommentSuccessMsg('Yorumunuz başarıyla alındı! Yönetici onayından sonra bu sayfada yayınlanacaktır.');
+                setCommentSuccessMsg(
+                    isTr
+                        ? 'Yorumunuz başarıyla alındı! Yönetici onayından sonra bu sayfada yayınlanacaktır.'
+                        : 'Your comment has been received! It will be published on this page after admin approval.'
+                );
             },
         });
     };
@@ -258,13 +262,15 @@ export default function BlogDetail({ blog, comments = [], isLiked = false, recen
                             }`}
                         >
                             <Heart className={`w-4 h-4 transition-transform ${liked ? 'fill-rose-500 text-rose-500 scale-110' : ''}`} />
-                            <span>{liked ? 'Beğendiniz' : 'Beğen'}</span>
+                            <span>{isTr ? (liked ? 'Beğendiniz' : 'Beğen') : (liked ? 'Liked' : 'Like')}</span>
                             <span className="ml-1 px-1.5 py-0.5 rounded-full bg-slate-900 border border-site-border text-[11px]">
                                 {likesCount}
                             </span>
                         </button>
                         <span className="text-xs font-mono text-site-muted">
-                            Bu makaleyi {likesCount} kişi beğendi.
+                            {isTr
+                                ? `Bu makaleyi ${likesCount} kişi beğendi.`
+                                : `${likesCount} ${likesCount === 1 ? 'person' : 'people'} liked this article.`}
                         </span>
                     </div>
 
@@ -273,7 +279,7 @@ export default function BlogDetail({ blog, comments = [], isLiked = false, recen
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-site-border text-xs font-mono text-site-muted hover:text-site-accent transition-colors"
                     >
                         <MessageSquare className="w-3.5 h-3.5" />
-                        <span>Yorum Yaz</span>
+                        <span>{isTr ? 'Yorum Yaz' : 'Write a Comment'}</span>
                     </a>
                 </div>
 
@@ -281,7 +287,7 @@ export default function BlogDetail({ blog, comments = [], isLiked = false, recen
                 <section className="mt-14 pt-8 border-t border-site-border">
                     <div className="flex items-center justify-between mb-8 pb-3 border-b border-site-border">
                         <h2 className="text-xl font-bold font-mono text-site-text flex items-center gap-2 code-prefix">
-                            Yorumlar ({comments.length})
+                            {isTr ? `Yorumlar (${comments.length})` : `Comments (${comments.length})`}
                         </h2>
                     </div>
 
@@ -289,7 +295,9 @@ export default function BlogDetail({ blog, comments = [], isLiked = false, recen
                     <div className="space-y-4 mb-12">
                         {comments.length === 0 ? (
                             <div className="p-8 text-center text-site-muted border border-site-border rounded-xl bg-site-card font-mono text-xs">
-                                Bu makaleye henüz yorum yapılmamış. İlk yorumu aşağıdan siz bırakabilirsiniz!
+                                {isTr
+                                    ? 'Bu makaleye henüz yorum yapılmamış. İlk yorumu aşağıdan siz bırakabilirsiniz!'
+                                    : 'No comments yet on this article. Be the first to leave a comment below!'}
                             </div>
                         ) : (
                             comments.map((comment) => (
@@ -300,7 +308,7 @@ export default function BlogDetail({ blog, comments = [], isLiked = false, recen
                                     <div className="flex items-center justify-between">
                                         <div className="flex items-center gap-2.5">
                                             <div className="w-7 h-7 rounded-full bg-site-accent/15 border border-site-accent/30 text-site-accent font-mono font-bold text-xs flex items-center justify-center">
-                                                {comment.author_name.charAt(0).toLocaleUpperCase('tr-TR')}
+                                                {comment.author_name.charAt(0).toLocaleUpperCase(isTr ? 'tr-TR' : 'en-US')}
                                             </div>
                                             <span className="font-bold text-sm text-site-text font-mono">
                                                 {comment.author_name}
@@ -322,11 +330,11 @@ export default function BlogDetail({ blog, comments = [], isLiked = false, recen
                     <div id="comment-form" className="p-6 rounded-2xl border border-site-border bg-site-card space-y-4">
                         <div className="flex items-center justify-between pb-2 border-b border-site-border">
                             <h3 className="font-mono font-bold text-site-text text-base">
-                                Bir Yorum Bırakın
+                                {isTr ? 'Bir Yorum Bırakın' : 'Leave a Comment'}
                             </h3>
                             <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-slate-900 border border-site-border text-[11px] font-mono text-site-muted">
                                 <ShieldCheck className="w-3.5 h-3.5 text-site-accent" />
-                                <span>Modere Edilir</span>
+                                <span>{isTr ? 'Modere Edilir' : 'Moderated'}</span>
                             </div>
                         </div>
 
@@ -340,13 +348,15 @@ export default function BlogDetail({ blog, comments = [], isLiked = false, recen
                         <form onSubmit={handleCommentSubmit} className="space-y-4 font-mono text-xs">
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <div>
-                                    <label className="block text-site-muted mb-1.5">Adınız Soyadınız *</label>
+                                    <label className="block text-site-muted mb-1.5">
+                                        {isTr ? 'Adınız Soyadınız *' : 'Your Name *'}
+                                    </label>
                                     <input
                                         type="text"
                                         required
                                         value={data.author_name}
                                         onChange={(e) => setData('author_name', e.target.value)}
-                                        placeholder="Örn. Ahmet Yılmaz"
+                                        placeholder={isTr ? 'Örn. Ahmet Yılmaz' : 'e.g. John Doe'}
                                         className="w-full px-3.5 py-2.5 rounded-lg border border-site-border bg-site-bg text-site-text text-sm focus:outline-none focus:border-site-accent"
                                     />
                                     {errors.author_name && (
@@ -355,13 +365,16 @@ export default function BlogDetail({ blog, comments = [], isLiked = false, recen
                                 </div>
                                 <div>
                                     <label className="block text-site-muted mb-1.5">
-                                        E-posta Adresiniz <span className="text-site-muted/60 font-normal">(İsteğe bağlı, yayınlanmaz)</span>
+                                        {isTr ? 'E-posta Adresiniz' : 'Email Address'}{' '}
+                                        <span className="text-site-muted/60 font-normal">
+                                            {isTr ? '(İsteğe bağlı, yayınlanmaz)' : '(Optional, not published)'}
+                                        </span>
                                     </label>
                                     <input
                                         type="email"
                                         value={data.author_email}
                                         onChange={(e) => setData('author_email', e.target.value)}
-                                        placeholder="ahmet@example.com (opsiyonel)"
+                                        placeholder={isTr ? 'ahmet@example.com (opsiyonel)' : 'john@example.com (optional)'}
                                         className="w-full px-3.5 py-2.5 rounded-lg border border-site-border bg-site-bg text-site-text text-sm focus:outline-none focus:border-site-accent"
                                     />
                                     {errors.author_email && (
@@ -371,13 +384,19 @@ export default function BlogDetail({ blog, comments = [], isLiked = false, recen
                             </div>
 
                             <div>
-                                <label className="block text-site-muted mb-1.5">Yorumunuz *</label>
+                                <label className="block text-site-muted mb-1.5">
+                                    {isTr ? 'Yorumunuz *' : 'Your Comment *'}
+                                </label>
                                 <textarea
                                     required
                                     rows={4}
                                     value={data.content}
                                     onChange={(e) => setData('content', e.target.value)}
-                                    placeholder="Makale hakkındaki düşüncelerinizi veya sorularınızı yazabilirsiniz..."
+                                    placeholder={
+                                        isTr
+                                            ? 'Makale hakkındaki düşüncelerinizi veya sorularınızı yazabilirsiniz...'
+                                            : 'Share your thoughts or questions about this article...'
+                                    }
                                     className="w-full px-3.5 py-2.5 rounded-lg border border-site-border bg-site-bg text-site-text text-sm focus:outline-none focus:border-site-accent resize-y font-sans"
                                 />
                                 {errors.content && (
@@ -411,7 +430,9 @@ export default function BlogDetail({ blog, comments = [], isLiked = false, recen
 
                             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
                                 <span className="text-[11px] text-site-muted">
-                                    Not: Yorumlar spam engelleme amacıyla yönetici onayından geçtikten sonra yayınlanmaktadır.
+                                    {isTr
+                                        ? 'Not: Yorumlar spam engelleme amacıyla yönetici onayından geçtikten sonra yayınlanmaktadır.'
+                                        : 'Note: Comments are published after admin approval to prevent spam.'}
                                 </span>
                                 <button
                                     type="submit"
@@ -421,12 +442,12 @@ export default function BlogDetail({ blog, comments = [], isLiked = false, recen
                                     {processing ? (
                                         <>
                                             <Loader2 className="w-4 h-4 animate-spin" />
-                                            <span>Gönderiliyor...</span>
+                                            <span>{isTr ? 'Gönderiliyor...' : 'Submitting...'}</span>
                                         </>
                                     ) : (
                                         <>
                                             <Send className="w-4 h-4" />
-                                            <span>Yorumu Gönder</span>
+                                            <span>{isTr ? 'Yorumu Gönder' : 'Submit Comment'}</span>
                                         </>
                                     )}
                                 </button>
@@ -439,13 +460,13 @@ export default function BlogDetail({ blog, comments = [], isLiked = false, recen
                 {recentBlogs && recentBlogs.length > 0 && (
                     <div className="mt-16 pt-10 border-t border-site-border">
                         <h3 className="text-lg font-bold text-site-text font-mono code-prefix mb-6">
-                            Diğer Yazılar
+                            {isTr ? 'Diğer Yazılar' : 'Other Articles'}
                         </h3>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             {recentBlogs.map((item) => (
                                 <Link
                                     key={item.id}
-                                    href={`/blog/${item.slug}`}
+                                    href={isTr ? `/blog/${item.slug}` : `/blog/${item.slug_en || item.slug}?lang=en`}
                                     className="p-4 rounded-lg border border-site-border bg-site-card hover:border-site-accent transition-all group"
                                 >
                                     <div className="text-xs font-mono text-site-muted mb-1">

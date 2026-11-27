@@ -19,7 +19,12 @@ export default function BlogSection({ blogs, lang }) {
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    {blogs.map((blog) => (
+                    {blogs.map((blog) => {
+                        const blogHref = isTr
+                            ? `/blog/${blog.slug}`
+                            : `/blog/${blog.slug_en || blog.slug}?lang=en`;
+
+                        return (
                         <article
                             key={blog.id}
                             className="p-6 rounded-xl border border-site-border bg-site-card hover:border-site-accent transition-all duration-200 flex flex-col justify-between group hover:-translate-y-1 hover:shadow-xl hover:shadow-cyan-950/20 overflow-hidden"
@@ -28,7 +33,7 @@ export default function BlogSection({ blogs, lang }) {
                                 {/* Cover Image if available */}
                                 {blog.cover_image && (
                                     <Link
-                                        href={`/blog/${blog.slug}`}
+                                        href={blogHref}
                                         className="block -mx-6 -mt-6 mb-4 overflow-hidden bg-slate-950 aspect-[16/9]"
                                     >
                                         <img
@@ -54,7 +59,7 @@ export default function BlogSection({ blogs, lang }) {
 
                                 {/* Title */}
                                 <h3 className="text-base sm:text-lg font-bold text-site-text group-hover:text-site-accent transition-colors mb-3 leading-snug">
-                                    <Link href={`/blog/${blog.slug}`}>
+                                    <Link href={blogHref}>
                                         {isTr ? blog.title_tr : blog.title_en}
                                     </Link>
                                 </h3>
@@ -82,7 +87,7 @@ export default function BlogSection({ blogs, lang }) {
 
                                 {/* Read More Link */}
                                 <Link
-                                    href={`/blog/${blog.slug}`}
+                                    href={blogHref}
                                     className="inline-flex items-center gap-1.5 text-xs font-mono font-semibold text-site-accent hover:text-site-accent-hover group/link"
                                 >
                                     <span>{isTr ? 'Yazıyı Oku' : 'Read Article'}</span>
@@ -90,7 +95,8 @@ export default function BlogSection({ blogs, lang }) {
                                 </Link>
                             </div>
                         </article>
-                    ))}
+                        );
+                    })}
                 </div>
             </div>
         </section>
