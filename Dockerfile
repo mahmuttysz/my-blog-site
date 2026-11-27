@@ -32,7 +32,7 @@ RUN apk add --no-cache \
     netcat-openbsd \
     shadow
 
-# Configure and install PHP extensions
+# Configure and install PHP extensions (opcache is built into PHP 8.5+ core)
 RUN docker-php-ext-configure gd --with-freetype --with-jpeg \
     && docker-php-ext-install -j$(nproc) \
         pdo_mysql \
@@ -42,7 +42,6 @@ RUN docker-php-ext-configure gd --with-freetype --with-jpeg \
         bcmath \
         gd \
         zip \
-        opcache \
         intl
 
 # Install Composer
