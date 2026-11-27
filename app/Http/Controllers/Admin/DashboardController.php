@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
 use App\Models\Blog;
 use App\Models\BlogComment;
+use App\Models\BlogLike;
 use App\Models\Contact;
 use App\Models\Experience;
 use App\Models\Project;
@@ -26,7 +27,7 @@ class DashboardController extends Controller
             return Inertia::render('Admin/Dashboard', [
                 'stats' => [
                     'total_blogs' => Blog::count(),
-                    'total_likes' => (int) Blog::sum('likes_count'),
+                    'total_likes' => BlogLike::whereHas('blog')->count(),
                 ],
                 'recentContacts' => [],
                 'recentProjects' => [],
@@ -42,7 +43,7 @@ class DashboardController extends Controller
             'unread_contacts' => Contact::where('is_read', false)->count(),
             'total_comments' => BlogComment::count(),
             'pending_comments' => BlogComment::where('is_approved', false)->count(),
-            'total_likes' => (int) Blog::sum('likes_count'),
+            'total_likes' => BlogLike::whereHas('blog')->count(),
             'total_visitors' => ActivityLog::where('is_bot', false)->count(),
             'blocked_bots' => ActivityLog::where('is_bot', true)->count(),
         ];

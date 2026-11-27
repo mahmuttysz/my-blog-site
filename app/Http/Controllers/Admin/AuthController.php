@@ -73,13 +73,14 @@ class AuthController extends Controller
         }
 
         $request->session()->regenerate();
+        $request->session()->forget('url.intended');
 
         ActivityLog::logEvent('admin_login_success', $request, [
             'username' => $request->user()?->username,
             'role' => $request->user()?->role,
         ]);
 
-        return redirect()->intended(route('admin.dashboard'))
+        return redirect()->route('admin.dashboard')
             ->with('success', 'Yönetici paneline başarıyla giriş yapıldı.');
     }
 

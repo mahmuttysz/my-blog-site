@@ -29,10 +29,10 @@ export default function AdminLayout({ children, title, fullWidth = false, noScro
     const [mobileOpen, setMobileOpen] = useState(false);
     const [dismissedFlash, setDismissedFlash] = useState({});
 
-    // Reset dismissed state when flash values change
+    // Reset dismissed state on every new Inertia response (even if flash message text is identical)
     useEffect(() => {
         setDismissedFlash({});
-    }, [flash?.success, flash?.warning, flash?.error]);
+    }, [flash]);
 
     const dismissAlert = (type) => {
         setDismissedFlash((prev) => ({ ...prev, [type]: true }));

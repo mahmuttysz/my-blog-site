@@ -374,7 +374,7 @@ export default function LogsIndex({ logs, filter = 'all', search = '', stats = {
                                 >
                                     <div className="flex flex-wrap items-center justify-between gap-2">
                                         {getEventBadge(log)}
-                                        <span className="font-mono font-semibold text-white text-xs">
+                                        <span className="font-mono font-semibold text-white text-xs break-all">
                                             {log.ip_address || '-'}
                                         </span>
                                     </div>
@@ -443,11 +443,11 @@ export default function LogsIndex({ logs, filter = 'all', search = '', stats = {
                         <table className="w-full xl:table-fixed text-left text-sm font-sans">
                             <thead className="bg-slate-900/80 border-b border-site-border text-xs font-semibold text-slate-400 tracking-wider">
                                 <tr>
-                                    <th className="py-3.5 px-4 xl:w-[195px]">Durum / Olay</th>
-                                    <th className="py-3.5 px-4 xl:w-[135px]">IP Adresi</th>
-                                    <th className="py-3.5 px-4 xl:w-[23%]">Cihaz &amp; Tarayıcı</th>
+                                    <th className="py-3.5 px-4 xl:w-[185px]">Durum / Olay</th>
+                                    <th className="py-3.5 px-4 xl:w-[175px]">IP Adresi</th>
+                                    <th className="py-3.5 px-4 xl:w-[20%]">Cihaz &amp; Tarayıcı</th>
                                     <th className="py-3.5 px-4">Hedef URL</th>
-                                    <th className="py-3.5 px-4 xl:w-[215px]">Tarih</th>
+                                    <th className="py-3.5 px-4 xl:w-[200px]">Tarih</th>
                                     <th className="py-3.5 px-4 xl:w-[115px] text-right">İşlemler</th>
                                 </tr>
                             </thead>
@@ -471,8 +471,8 @@ export default function LogsIndex({ logs, filter = 'all', search = '', stats = {
                                             <td className="py-3.5 px-4 whitespace-nowrap">
                                                 {getEventBadge(log)}
                                             </td>
-                                            <td className="py-3.5 px-4 font-mono font-semibold text-white whitespace-nowrap text-xs">
-                                                {log.ip_address || '-'}
+                                            <td className="py-3.5 px-4 font-mono font-semibold text-white text-xs truncate" title={log.ip_address || ''}>
+                                                <span className="block truncate">{log.ip_address || '-'}</span>
                                             </td>
                                             <td className="py-3.5 px-4 text-slate-300 text-xs truncate" title={log.user_agent || ''}>
                                                 {log.user_agent ? (

@@ -23,7 +23,6 @@ class Blog extends Model
         'content_en',
         'read_time',
         'is_published',
-        'likes_count',
         'published_date',
         'cover_image',
         'tags',
@@ -33,7 +32,6 @@ class Blog extends Model
         'tags' => 'array',
         'read_time' => 'integer',
         'is_published' => 'boolean',
-        'likes_count' => 'integer',
         'published_date' => 'date:Y-m-d',
     ];
 
@@ -90,6 +88,18 @@ class Blog extends Model
     public function likes(): HasMany
     {
         return $this->hasMany(BlogLike::class);
+    }
+
+    /**
+     * Get the total likes count dynamically from the blog_likes table.
+     */
+    public function getLikesCountAttribute(): int
+    {
+        if (array_key_exists('likes_count', $this->attributes)) {
+            return (int) $this->attributes['likes_count'];
+        }
+
+        return $this->likes()->count();
     }
 
     public function isLikedByIp(?string $ip): bool

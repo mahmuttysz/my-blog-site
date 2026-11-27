@@ -372,6 +372,19 @@ export default function MailIndex({ settings, accounts = [] }) {
                 {/* Main Settings Form (2 Cols) */}
                 <div className="lg:col-span-2">
                     <form onSubmit={handleSubmit} className="space-y-6">
+                        {Object.keys(errors).length > 0 && (
+                            <div className="p-4 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs space-y-1">
+                                <div className="font-bold flex items-center gap-2 text-rose-200">
+                                    <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+                                    <span>Ayarlar kaydedilemedi, lütfen aşağıdaki hataları kontrol edin:</span>
+                                </div>
+                                <ul className="list-disc list-inside space-y-0.5 pl-6">
+                                    {Object.values(errors).map((err, idx) => (
+                                        <li key={idx}>{err}</li>
+                                    ))}
+                                </ul>
+                            </div>
+                        )}
                         {/* 2. SECTION: SENDER & NOTIFICATION (Seçimli ve Görünen Ad Otomatik) */}
                         <div className="p-4 sm:p-6 rounded-2xl border border-site-border bg-site-card space-y-4">
                             <h2 className="text-base font-bold text-site-text pb-3 border-b border-site-border flex flex-wrap items-center justify-between gap-2">

@@ -169,6 +169,7 @@ class PortfolioController extends Controller
                 $q->where('slug', $slug)
                     ->orWhere('slug_en', $slug);
             })
+            ->withCount('likes')
             ->with(['approvedComments' => fn ($q) => $q->orderBy('created_at', 'desc')])
             ->firstOrFail();
 
@@ -272,17 +273,12 @@ class PortfolioController extends Controller
 
             if ($existing && ! $existing->trashed()) {
                 $existing->delete();
-                if ($blog->likes_count > 0) {
-                    $blog->decrement('likes_count');
-                }
                 $isLiked = false;
             } elseif ($existing && $existing->trashed()) {
                 $existing->restore();
-                $blog->increment('likes_count');
                 $isLiked = true;
             } else {
                 $blog->likes()->create(['ip_address' => $ip]);
-                $blog->increment('likes_count');
                 $isLiked = true;
             }
         });
@@ -293,7 +289,7 @@ class PortfolioController extends Controller
             'action' => $isLiked ? 'liked' : 'unliked',
         ]);
 
-        $freshCount = (int) $blog->fresh()->likes_count;
+        $freshCount = $blog->likes()->count();
 
         if ($request->wantsJson()) {
             return response()->json([
