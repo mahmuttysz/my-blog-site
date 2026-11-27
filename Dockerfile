@@ -1,0 +1,79 @@
+# ==========================================
+# Stage 1: Frontend Asset Compilation (Node 26)
+# ==========================================
+FROM node:26-alpine AS frontend
+WORKDIR /app
+
+COPY package.json package-lock.json ./
+RUN npm ci
+
+COPY resources/ ./resources/
+COPY public/ ./public/
+COPY vite.config.js ./
+RUN npm run build
+
+# ==========================================
+# Stage 2: Application Container (PHP 8.6 FPM)
+# ==========================================
+FROM php:8.6-fpm-alpine
+
+# Install system dependencies
+RUN apk add --no-cache \
+    curl \
+    libpng-dev \
+    libjpeg-turbo-dev \
+    freetype-dev \
+    libzip-dev \
+    zip \
+    unzip \
+    icu-dev \
+    oniguruma-dev \
+    mariadb-client \
+    netcat-openbsd \
+    shadow
+
+# Configure and install PHP extensions
+RUN docker-php-ext-configure gd --with-freetype --with-jpeg \
+    && docker-php-ext-install -j$(nproc) \
+        pdo_mysql \
+        mbstring \
+        exif \
+        pcntl \
+        bcmath \
+        gd \
+        zip \
+        opcache \
+        intl
+
+# Install Composer
+COPY --from=composer:2.11 /usr/bin/composer /usr/bin/composer
+
+# Set working directory
+WORKDIR /var/www/html
+
+# Copy custom PHP configuration
+COPY docker/php/local.ini /usr/local/etc/php/conf.d/local.ini
+
+# Copy entrypoint script (normalize LF line endings for Linux)
+COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
+RUN sed -i 's/\r$//' /usr/local/bin/entrypoint.sh \
+    && chmod +x /usr/local/bin/entrypoint.sh
+
+# Copy application source code
+COPY . .
+
+# Copy compiled frontend assets from Stage 1 and keep a pristine copy for shared volumes
+COPY --from=frontend /app/public/build ./public/build
+RUN cp -a ./public /opt/public-dist
+
+# Install Composer production dependencies
+RUN composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
+
+# Set proper permissions for web server
+RUN chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache \
+    && chmod -R 775 /var/www/html/storage /var/www/html/bootstrap/cache
+
+EXPOSE 9000
+
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
+CMD ["php-fpm"]

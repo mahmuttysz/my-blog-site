@@ -1,0 +1,477 @@
+import React, { useState, useEffect } from 'react';
+import { Head, Link, useForm, router } from '@inertiajs/react';
+import {
+    ArrowLeft,
+    Clock,
+    Calendar,
+    Heart,
+    MessageSquare,
+    Send,
+    CheckCircle2,
+    Loader2,
+    User,
+    ShieldCheck
+} from 'lucide-react';
+import Footer from '../Components/Footer';
+import TurnstileWidget from '../Components/TurnstileWidget';
+import ThemeToggle from '../Components/ThemeToggle';
+import { formatSiteDate, formatSiteDateTime } from '../utils/date';
+import { ShieldAlert } from 'lucide-react';
+
+export default function BlogDetail({ blog, comments = [], isLiked = false, recentBlogs, profile, initialLang = 'tr' }) {
+    const [lang, setLang] = useState(() => {
+        if (typeof window !== 'undefined') {
+            const params = new URLSearchParams(window.location.search);
+            const queryLang = params.get('lang');
+            if (queryLang === 'en' || queryLang === 'tr') return queryLang;
+            if (blog.slug_en && window.location.pathname.includes(blog.slug_en)) return 'en';
+        }
+        return initialLang || 'tr';
+    });
+    const [liked, setLiked] = useState(isLiked);
+    const [likesCount, setLikesCount] = useState(blog.likes_count || 0);
+    const [likeProcessing, setLikeProcessing] = useState(false);
+    const [commentSuccessMsg, setCommentSuccessMsg] = useState(null);
+
+    useEffect(() => {
+        setLiked(isLiked);
+        setLikesCount(blog.likes_count || 0);
+    }, [isLiked, blog.likes_count]);
+
+    // Comment form
+    const { data, setData, post, processing, errors, reset } = useForm({
+        author_name: '',
+        author_email: '',
+        content: '',
+        _hp_field: '',
+        _hp_timestamp: Math.floor(Date.now() / 1000),
+        turnstile_token: '',
+    });
+
+    const isTr = lang === 'tr';
+    const title = isTr ? blog.title_tr : (blog.title_en || blog.title_tr);
+    const summary = isTr ? blog.summary_tr : (blog.summary_en || blog.summary_tr);
+    const tagList = Array.isArray(blog.tags) ? blog.tags : [];
+    const tagsString = tagList.join(', ');
+    const activeSlug = isTr ? blog.slug : (blog.slug_en || blog.slug);
+    const canonicalUrl = `/blog/${activeSlug}`;
+
+    const handleLanguageChange = (newLang) => {
+        if (newLang === lang) return;
+        setLang(newLang);
+        const targetSlug = newLang === 'en' ? (blog.slug_en || blog.slug) : blog.slug;
+        const targetUrl = `/blog/${targetSlug}?lang=${newLang}`;
+        router.visit(targetUrl, {
+            preserveScroll: true,
+            preserveState: true,
+            replace: true,
+        });
+    };
+
+    const handleToggleLike = () => {
+        if (likeProcessing) return;
+        setLikeProcessing(true);
+
+        router.post(`/blog/${blog.slug}/like`, {}, {
+            preserveScroll: true,
+            onSuccess: () => {
+                setLiked(!liked);
+                setLikesCount(prev => liked ? Math.max(0, prev - 1) : prev + 1);
+                setLikeProcessing(false);
+            },
+            onError: () => {
+                setLikeProcessing(false);
+            },
+        });
+    };
+
+    const handleCommentSubmit = (e) => {
+        e.preventDefault();
+        post(`/blog/${blog.slug}/comment`, {
+            preserveScroll: true,
+            onSuccess: () => {
+                reset();
+                setCommentSuccessMsg('Yorumunuz başarıyla alındı! Yönetici onayından sonra bu sayfada yayınlanacaktır.');
+            },
+        });
+    };
+
+    return (
+        <div className="min-h-screen flex flex-col bg-site-bg text-site-text font-sans antialiased">
+            <Head>
+                <title>{`${title} | Mahmut Tüysüz`}</title>
+                <meta name="description" content={summary} />
+                <meta name="keywords" content={tagsString} />
+                <meta name="author" content="Mahmut Tüysüz" />
+                <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+                <meta name="googlebot" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1" />
+                <meta name="bingbot" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1" />
+                <meta name="yandex" content="index, follow" />
+                <link rel="canonical" href={canonicalUrl} />
+                <link rel="alternate" href={`/blog/${blog.slug}`} hrefLang="tr" />
+                <link rel="alternate" href={`/blog/${blog.slug_en || blog.slug}`} hrefLang="en" />
+                <link rel="alternate" href={`/blog/${blog.slug}`} hrefLang="x-default" />
+                <meta property="og:type" content="article" />
+                <meta property="og:site_name" content="Mahmut Tüysüz" />
+                <meta property="og:title" content={`${title} | Mahmut Tüysüz`} />
+                <meta property="og:description" content={summary} />
+                <meta property="og:url" content={canonicalUrl} />
+                <meta property="og:locale" content={isTr ? 'tr_TR' : 'en_US'} />
+                <meta property="article:published_time" content={blog.published_date} />
+                <meta property="article:author" content="Mahmut Tüysüz" />
+                <meta property="article:section" content="Technology" />
+                {blog.cover_image && (
+                    <>
+                        <meta property="og:image" content={blog.cover_image} />
+                        <meta name="twitter:image" content={blog.cover_image} />
+                    </>
+                )}
+                {tagList.map((tag, idx) => (
+                    <meta key={idx} property="article:tag" content={tag} />
+                ))}
+                <meta name="twitter:card" content="summary_large_image" />
+                <meta name="twitter:title" content={`${title} | Mahmut Tüysüz`} />
+                <meta name="twitter:description" content={summary} />
+            </Head>
+
+            {/* Header / Nav */}
+            <header className="sticky top-0 z-50 backdrop-blur-md bg-site-bg/90 border-b border-site-border">
+                <div className="max-w-4xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+                    <Link
+                        href="/"
+                        className="inline-flex items-center gap-2 text-sm font-mono font-medium text-site-muted hover:text-site-accent transition-colors"
+                    >
+                        <ArrowLeft className="w-4 h-4" />
+                        <span>{lang === 'tr' ? 'Ana Sayfaya Dön' : 'Back to Home'}</span>
+                    </Link>
+
+                    <div className="flex items-center gap-3">
+                        <ThemeToggle />
+
+                        <div className="text-xs font-mono text-site-muted hidden sm:block">
+                            mahmuttuysuz<span className="text-site-accent">.net</span>
+                        </div>
+                        {/* Language Selector */}
+                        <div className="flex items-center gap-1 p-1 bg-slate-900 border border-site-border rounded-lg text-xs font-mono">
+                            <button
+                                type="button"
+                                onClick={() => handleLanguageChange('tr')}
+                                className={`px-2.5 py-1 rounded transition-colors ${
+                                    lang === 'tr'
+                                        ? 'bg-site-accent text-slate-950 font-bold'
+                                        : 'text-site-muted hover:text-site-text'
+                                }`}
+                            >
+                                TR
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => handleLanguageChange('en')}
+                                className={`px-2.5 py-1 rounded transition-colors ${
+                                    lang === 'en'
+                                        ? 'bg-site-accent text-slate-950 font-bold'
+                                        : 'text-site-muted hover:text-site-text'
+                                }`}
+                            >
+                                EN
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            {/* Article Content */}
+            <main className="flex-1 max-w-3xl mx-auto px-4 sm:px-6 py-8 sm:py-12 w-full overflow-x-hidden">
+                <article itemScope itemType="https://schema.org/BlogPosting">
+                    {/* Meta details */}
+                    <div className="flex flex-wrap items-center gap-3 text-xs font-mono text-site-muted mb-4">
+                        <span className="flex items-center gap-1">
+                            <Calendar className="w-3.5 h-3.5 text-site-accent" />
+                            <time itemProp="datePublished" dateTime={blog.published_date}>
+                                {formatSiteDate(blog.published_date, lang)}
+                            </time>
+                        </span>
+                        <span>•</span>
+                        <span className="flex items-center gap-1">
+                            <Clock className="w-3.5 h-3.5 text-site-accent" />
+                            <span>{blog.read_time} {lang === 'tr' ? 'dakika' : (Number(blog.read_time) === 1 ? 'minute' : 'minutes')}</span>
+                        </span>
+                        <span>•</span>
+                        <span className="flex items-center gap-1">
+                            <MessageSquare className="w-3.5 h-3.5 text-site-accent" />
+                            <span>{comments.length} {lang === 'tr' ? 'Yorum' : 'Comments'}</span>
+                        </span>
+                    </div>
+
+                    {/* Title */}
+                    <h1 itemProp="headline" className="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight text-white mb-6 leading-tight">
+                        {title}
+                    </h1>
+
+                    {/* Cover Image */}
+                    {blog.cover_image && (
+                        <div className="mb-8 rounded-2xl overflow-hidden border border-site-border bg-slate-950 shadow-2xl">
+                            <img
+                                src={blog.cover_image}
+                                alt={title}
+                                itemProp="image"
+                                className="w-full max-h-96 object-cover"
+                                onError={(e) => {
+                                    e.target.style.display = 'none';
+                                }}
+                            />
+                        </div>
+                    )}
+
+                    {/* Hidden Schema Author Metadata */}
+                    <span itemProp="author" itemScope itemType="https://schema.org/Person" className="hidden">
+                        <span itemProp="name">Mahmut Tüysüz</span>
+                    </span>
+
+                    {/* Tags */}
+                    {tagList.length > 0 && (
+                        <div className="flex flex-wrap gap-2 mb-8 pb-6 border-b border-site-border">
+                            {tagList.map((tag, idx) => (
+                                <span
+                                    key={idx}
+                                    className="px-2.5 py-1 text-xs font-mono rounded bg-site-accent/10 text-site-accent border border-site-accent/20"
+                                >
+                                    #{tag}
+                                </span>
+                            ))}
+                        </div>
+                    )}
+
+                    {/* Summary Box */}
+                    <div itemProp="description" className="p-5 rounded-xl border border-site-accent/30 bg-site-accent/5 text-slate-200 text-base leading-relaxed mb-8 italic font-sans">
+                        "{summary}"
+                    </div>
+
+                    {/* Article Body */}
+                    <div itemProp="articleBody" className="text-slate-200 text-base leading-relaxed space-y-6 whitespace-pre-line font-sans">
+                        {isTr
+                            ? (blog.content_tr || blog.summary_tr)
+                            : (blog.content_en || blog.content_tr || blog.summary_en)}
+                    </div>
+                </article>
+
+                {/* Article Interactive Footer: Like & Share Bar */}
+                <div className="my-10 p-5 rounded-2xl border border-site-border bg-site-card flex flex-wrap items-center justify-between gap-4">
+                    <div className="flex items-center gap-3">
+                        <button
+                            onClick={handleToggleLike}
+                            disabled={likeProcessing}
+                            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-mono font-bold transition-all ${
+                                liked
+                                    ? 'bg-rose-500/20 text-rose-400 border border-rose-500/40 shadow-lg shadow-rose-950/30'
+                                    : 'bg-site-bg border border-site-border text-site-muted hover:text-rose-400 hover:border-rose-400/40'
+                            }`}
+                        >
+                            <Heart className={`w-4 h-4 transition-transform ${liked ? 'fill-rose-500 text-rose-500 scale-110' : ''}`} />
+                            <span>{liked ? 'Beğendiniz' : 'Beğen'}</span>
+                            <span className="ml-1 px-1.5 py-0.5 rounded-full bg-slate-900 border border-site-border text-[11px]">
+                                {likesCount}
+                            </span>
+                        </button>
+                        <span className="text-xs font-mono text-site-muted">
+                            Bu makaleyi {likesCount} kişi beğendi.
+                        </span>
+                    </div>
+
+                    <a
+                        href="#comment-form"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-site-border text-xs font-mono text-site-muted hover:text-site-accent transition-colors"
+                    >
+                        <MessageSquare className="w-3.5 h-3.5" />
+                        <span>Yorum Yaz</span>
+                    </a>
+                </div>
+
+                {/* Comments Section */}
+                <section className="mt-14 pt-8 border-t border-site-border">
+                    <div className="flex items-center justify-between mb-8 pb-3 border-b border-site-border">
+                        <h2 className="text-xl font-bold font-mono text-site-text flex items-center gap-2 code-prefix">
+                            Yorumlar ({comments.length})
+                        </h2>
+                    </div>
+
+                    {/* Approved Comments List */}
+                    <div className="space-y-4 mb-12">
+                        {comments.length === 0 ? (
+                            <div className="p-8 text-center text-site-muted border border-site-border rounded-xl bg-site-card font-mono text-xs">
+                                Bu makaleye henüz yorum yapılmamış. İlk yorumu aşağıdan siz bırakabilirsiniz!
+                            </div>
+                        ) : (
+                            comments.map((comment) => (
+                                <div
+                                    key={comment.id}
+                                    className="p-5 rounded-xl border border-site-border bg-site-card space-y-2.5"
+                                >
+                                    <div className="flex items-center justify-between">
+                                        <div className="flex items-center gap-2.5">
+                                            <div className="w-7 h-7 rounded-full bg-site-accent/15 border border-site-accent/30 text-site-accent font-mono font-bold text-xs flex items-center justify-center">
+                                                {comment.author_name.charAt(0).toLocaleUpperCase('tr-TR')}
+                                            </div>
+                                            <span className="font-bold text-sm text-site-text font-mono">
+                                                {comment.author_name}
+                                            </span>
+                                        </div>
+                                        <span className="text-[11px] font-mono text-site-muted">
+                                            {formatSiteDateTime(comment.created_at, lang)}
+                                        </span>
+                                    </div>
+                                    <p className="text-sm text-site-muted leading-relaxed whitespace-pre-line pl-9">
+                                        {comment.content}
+                                    </p>
+                                </div>
+                            ))
+                        )}
+                    </div>
+
+                    {/* Comment Form */}
+                    <div id="comment-form" className="p-6 rounded-2xl border border-site-border bg-site-card space-y-4">
+                        <div className="flex items-center justify-between pb-2 border-b border-site-border">
+                            <h3 className="font-mono font-bold text-site-text text-base">
+                                Bir Yorum Bırakın
+                            </h3>
+                            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-slate-900 border border-site-border text-[11px] font-mono text-site-muted">
+                                <ShieldCheck className="w-3.5 h-3.5 text-site-accent" />
+                                <span>Modere Edilir</span>
+                            </div>
+                        </div>
+
+                        {commentSuccessMsg && (
+                            <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-sm flex items-start gap-2.5">
+                                <CheckCircle2 className="w-5 h-5 shrink-0 mt-0.5" />
+                                <span>{commentSuccessMsg}</span>
+                            </div>
+                        )}
+
+                        <form onSubmit={handleCommentSubmit} className="space-y-4 font-mono text-xs">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                    <label className="block text-site-muted mb-1.5">Adınız Soyadınız *</label>
+                                    <input
+                                        type="text"
+                                        required
+                                        value={data.author_name}
+                                        onChange={(e) => setData('author_name', e.target.value)}
+                                        placeholder="Örn. Ahmet Yılmaz"
+                                        className="w-full px-3.5 py-2.5 rounded-lg border border-site-border bg-site-bg text-site-text text-sm focus:outline-none focus:border-site-accent"
+                                    />
+                                    {errors.author_name && (
+                                        <p className="text-rose-400 text-[11px] mt-1">{errors.author_name}</p>
+                                    )}
+                                </div>
+                                <div>
+                                    <label className="block text-site-muted mb-1.5">
+                                        E-posta Adresiniz <span className="text-site-muted/60 font-normal">(İsteğe bağlı, yayınlanmaz)</span>
+                                    </label>
+                                    <input
+                                        type="email"
+                                        value={data.author_email}
+                                        onChange={(e) => setData('author_email', e.target.value)}
+                                        placeholder="ahmet@example.com (opsiyonel)"
+                                        className="w-full px-3.5 py-2.5 rounded-lg border border-site-border bg-site-bg text-site-text text-sm focus:outline-none focus:border-site-accent"
+                                    />
+                                    {errors.author_email && (
+                                        <p className="text-rose-400 text-[11px] mt-1">{errors.author_email}</p>
+                                    )}
+                                </div>
+                            </div>
+
+                            <div>
+                                <label className="block text-site-muted mb-1.5">Yorumunuz *</label>
+                                <textarea
+                                    required
+                                    rows={4}
+                                    value={data.content}
+                                    onChange={(e) => setData('content', e.target.value)}
+                                    placeholder="Makale hakkındaki düşüncelerinizi veya sorularınızı yazabilirsiniz..."
+                                    className="w-full px-3.5 py-2.5 rounded-lg border border-site-border bg-site-bg text-site-text text-sm focus:outline-none focus:border-site-accent resize-y font-sans"
+                                />
+                                {errors.content && (
+                                    <p className="text-rose-400 text-[11px] mt-1">{errors.content}</p>
+                                )}
+                            </div>
+
+                            {/* Hidden Bot Honeypot */}
+                            <div className="opacity-0 pointer-events-none absolute -left-[9999px]" aria-hidden="true">
+                                <input
+                                    type="text"
+                                    name="_hp_field"
+                                    tabIndex="-1"
+                                    autoComplete="off"
+                                    value={data._hp_field}
+                                    onChange={(e) => setData('_hp_field', e.target.value)}
+                                />
+                            </div>
+
+                            {/* Turnstile / Bot Verification Widget */}
+                            <TurnstileWidget
+                                onVerify={(token) => setData('turnstile_token', token)}
+                            />
+
+                            {errors.bot && (
+                                <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs font-mono flex items-center gap-2">
+                                    <ShieldAlert className="w-4 h-4 shrink-0" />
+                                    <span>{errors.bot}</span>
+                                </div>
+                            )}
+
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
+                                <span className="text-[11px] text-site-muted">
+                                    Not: Yorumlar spam engelleme amacıyla yönetici onayından geçtikten sonra yayınlanmaktadır.
+                                </span>
+                                <button
+                                    type="submit"
+                                    disabled={processing}
+                                    className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-lg bg-site-accent text-slate-950 font-bold hover:bg-site-accent-hover transition-colors shadow-lg shadow-site-accent/15 disabled:opacity-50 shrink-0"
+                                >
+                                    {processing ? (
+                                        <>
+                                            <Loader2 className="w-4 h-4 animate-spin" />
+                                            <span>Gönderiliyor...</span>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Send className="w-4 h-4" />
+                                            <span>Yorumu Gönder</span>
+                                        </>
+                                    )}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </section>
+
+                {/* Recent Blogs */}
+                {recentBlogs && recentBlogs.length > 0 && (
+                    <div className="mt-16 pt-10 border-t border-site-border">
+                        <h3 className="text-lg font-bold text-site-text font-mono code-prefix mb-6">
+                            Diğer Yazılar
+                        </h3>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            {recentBlogs.map((item) => (
+                                <Link
+                                    key={item.id}
+                                    href={`/blog/${item.slug}`}
+                                    className="p-4 rounded-lg border border-site-border bg-site-card hover:border-site-accent transition-all group"
+                                >
+                                    <div className="text-xs font-mono text-site-muted mb-1">
+                                        {formatSiteDate(item.published_date, lang)}
+                                    </div>
+                                    <h4 className="text-sm font-semibold text-site-text group-hover:text-site-accent transition-colors line-clamp-2">
+                                        {lang === 'tr' ? item.title_tr : (item.title_en || item.title_tr)}
+                                    </h4>
+                                </Link>
+                            ))}
+                        </div>
+                    </div>
+                )}
+            </main>
+
+            <Footer profile={profile} lang={lang} />
+        </div>
+    );
+}

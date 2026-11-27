@@ -1,0 +1,63 @@
+{
+  "name": "Mahmut Tüysüz | Kişisel Portfolyo & Blog",
+  "short_name": "Mahmut Tüysüz",
+  "description": "Kıdemli Yazılım Geliştirme & DevOps Uzmanı - Portfolyo, Blog ve İletişim",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0b0f19",
+  "theme_color": "#0284c7",
+  "lang": "tr",
+  "dir": "ltr",
+  "categories": ["portfolio", "technology", "blog", "developer"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Blog Yazıları",
+      "short_name": "Blog",
+      "description": "Teknik makaleler ve DevOps rehberleri",
+      "url": "/#blog",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Projeler",
+      "short_name": "Projeler",
+      "description": "Geliştirdiğim projeler ve vaka analizleri",
+      "url": "/#projects",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "İletişim",
+      "short_name": "İletişim",
+      "description": "Doğrudan iletişime geçin",
+      "url": "/#contact",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}
