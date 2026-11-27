@@ -586,13 +586,13 @@ export default function LogsIndex({ logs, filter = 'all', search = '', stats = {
                         </div>
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-4 rounded-xl bg-site-bg border border-site-border text-sm">
-                            <div>
+                            <div className="min-w-0">
                                 <span className="text-slate-400 block text-xs mb-0.5">IP Adresi</span>
-                                <span className="font-bold text-white font-mono text-sm">{selectedLog.ip_address || '-'}</span>
+                                <span className="font-bold text-white font-mono text-sm break-all">{selectedLog.ip_address || '-'}</span>
                             </div>
-                            <div>
+                            <div className="min-w-0">
                                 <span className="text-slate-400 block text-xs mb-0.5">HTTP Metodu / Olay</span>
-                                <span className="font-bold text-site-accent font-mono text-sm">
+                                <span className="font-bold text-site-accent font-mono text-sm break-all">
                                     {selectedLog.method} · {selectedLog.event_type}
                                 </span>
                             </div>
