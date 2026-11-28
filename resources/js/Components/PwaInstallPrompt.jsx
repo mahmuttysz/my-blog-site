@@ -24,9 +24,9 @@ function isIosSafariBrowser() {
     return isIos && !isOtherIosBrowser;
 }
 
-function isDismissedRecently() {
+function isDismissedRecently(storageKey) {
     try {
-        const raw = localStorage.getItem(DISMISS_STORAGE_KEY);
+        const raw = localStorage.getItem(storageKey);
         if (!raw) {
             return false;
         }
@@ -37,7 +37,14 @@ function isDismissedRecently() {
     }
 }
 
-export default function PwaInstallPrompt({ lang = 'tr', renderTrigger = null }) {
+export default function PwaInstallPrompt({
+    lang = 'tr',
+    renderTrigger = null,
+    storageKey = DISMISS_STORAGE_KEY,
+    title = null,
+    description = null,
+    appName = 'Mahmut Tüysüz',
+}) {
     const [deferredPrompt, setDeferredPrompt] = useState(null);
     const [isIosSafari, setIsIosSafari] = useState(false);
     const [isStandalone, setIsStandalone] = useState(true);
@@ -55,14 +62,14 @@ export default function PwaInstallPrompt({ lang = 'tr', renderTrigger = null }) 
 
         const ios = isIosSafariBrowser();
         setIsIosSafari(ios);
-        if (ios && !isDismissedRecently()) {
+        if (ios && !isDismissedRecently(storageKey)) {
             setShowBanner(true);
         }
 
         const handleBeforeInstallPrompt = (e) => {
             e.preventDefault();
             setDeferredPrompt(e);
-            if (!isDismissedRecently()) {
+            if (!isDismissedRecently(storageKey)) {
                 setShowBanner(true);
             }
         };
@@ -81,7 +88,7 @@ export default function PwaInstallPrompt({ lang = 'tr', renderTrigger = null }) 
             window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
             window.removeEventListener('appinstalled', handleAppInstalled);
         };
-    }, []);
+    }, [storageKey]);
 
     const handleInstallClick = async () => {
         if (deferredPrompt) {
@@ -103,7 +110,7 @@ export default function PwaInstallPrompt({ lang = 'tr', renderTrigger = null }) 
         setShowBanner(false);
         setShowIosGuide(false);
         try {
-            localStorage.setItem(DISMISS_STORAGE_KEY, String(Date.now()));
+            localStorage.setItem(storageKey, String(Date.now()));
         } catch {
             // Ignore storage errors in private mode
         }
@@ -118,20 +125,20 @@ export default function PwaInstallPrompt({ lang = 'tr', renderTrigger = null }) 
             {canInstall && showBanner && (
                 <div
                     role="dialog"
-                    aria-label={isTr ? 'Uygulamayı Yükle' : 'Install App'}
+                    aria-label={title || (isTr ? 'Uygulamayı Yükle' : 'Install App')}
                     className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-6 sm:bottom-6 sm:w-96 z-50 rounded-2xl border border-site-border bg-site-card/95 backdrop-blur-lg shadow-2xl p-4"
                 >
                     <div className="flex items-start gap-3">
                         <img
                             src="/icons/icon-192.png"
-                            alt="Mahmut Tüysüz"
+                            alt={appName}
                             className="w-11 h-11 rounded-xl border border-site-border shrink-0"
                         />
                         <div className="flex-1 min-w-0">
                             <div className="flex items-center justify-between gap-2">
                                 <h3 className="text-sm font-bold text-site-text truncate flex items-center gap-1.5">
                                     <Smartphone className="w-4 h-4 text-site-accent shrink-0" />
-                                    <span>{isTr ? 'Mobil Uygulama Olarak Yükle' : 'Install as Mobile App'}</span>
+                                    <span>{title || (isTr ? 'Mobil Uygulama Olarak Yükle' : 'Install as Mobile App')}</span>
                                 </h3>
                                 <button
                                     type="button"
@@ -143,9 +150,9 @@ export default function PwaInstallPrompt({ lang = 'tr', renderTrigger = null }) 
                                 </button>
                             </div>
                             <p className="text-xs text-site-muted mt-1 leading-relaxed">
-                                {isTr
+                                {description || (isTr
                                     ? 'Ana ekranınıza ekleyerek hızlı erişim ve tam ekran uygulama deneyimi elde edin.'
-                                    : 'Add to your home screen for quick access and a full-screen app experience.'}
+                                    : 'Add to your home screen for quick access and a full-screen app experience.')}
                             </p>
 
                             {deferredPrompt && (

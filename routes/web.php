@@ -12,6 +12,7 @@ use App\Http\Controllers\Admin\MailboxController;
 use App\Http\Controllers\Admin\MailSettingController;
 use App\Http\Controllers\Admin\ProfileController;
 use App\Http\Controllers\Admin\ProjectController;
+use App\Http\Controllers\Admin\PwaController as AdminPwaController;
 use App\Http\Controllers\Admin\SettingController;
 use App\Http\Controllers\Admin\SocialLinkController;
 use App\Http\Controllers\Admin\UserController;
@@ -41,8 +42,11 @@ Route::post('/api/blog/{slug}/like', [PortfolioController::class, 'toggleLike'])
 // Dynamic Admin Prefix
 $adminPrefix = trim((string) config('app.admin_prefix', 'admin'), '/');
 
-// Admin Auth Routes (Protected with noindex header)
+// Admin Auth Routes & Admin PWA (Protected with noindex header)
 Route::middleware(['admin.noindex'])->group(function () use ($adminPrefix) {
+    Route::get("/{$adminPrefix}/manifest.json", [AdminPwaController::class, 'manifest'])->name('admin.pwa.manifest');
+    Route::get("/{$adminPrefix}/sw.js", [AdminPwaController::class, 'serviceWorker'])->name('admin.pwa.sw');
+
     Route::get("/{$adminPrefix}/login", [AuthController::class, 'showLogin'])->name('login');
     Route::post("/{$adminPrefix}/login", [AuthController::class, 'login'])->middleware('throttle:5,1')->name('admin.login.submit');
     Route::post("/{$adminPrefix}/logout", [AuthController::class, 'logout'])->name('admin.logout');

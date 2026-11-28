@@ -43,6 +43,8 @@ class HandleInertiaRequests extends Middleware
     public function share(Request $request): array
     {
         $user = $request->user();
+        $adminPrefix = trim((string) config('app.admin_prefix', 'admin'), '/');
+        $isAdminRequest = $request->is($adminPrefix) || $request->is($adminPrefix.'/*');
 
         return [
             ...parent::share($request),
@@ -59,7 +61,7 @@ class HandleInertiaRequests extends Middleware
                 'enabled' => (bool) config('services.turnstile.enabled', false),
                 'site_key' => (string) config('services.turnstile.site_key'),
             ],
-            'adminPrefix' => config('app.admin_prefix', 'admin'),
+            'adminPrefix' => $isAdminRequest ? $adminPrefix : null,
             'dbHealth' => function () {
                 $driver = DB::connection()->getDriverName();
                 $label = match ($driver) {

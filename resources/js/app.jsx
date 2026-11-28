@@ -23,6 +23,9 @@ createInertiaApp({
 // Register PWA Service Worker for Mobile & Desktop App Installation
 if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
     window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js').catch(() => {});
+        const swMeta = document.querySelector('meta[name="pwa-sw"]');
+        const swUrl = swMeta?.getAttribute('content') || '/sw.js';
+        const swScope = swMeta?.getAttribute('data-scope') || '/';
+        navigator.serviceWorker.register(swUrl, { scope: swScope }).catch(() => {});
     });
 }

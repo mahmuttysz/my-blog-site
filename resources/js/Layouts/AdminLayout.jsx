@@ -21,8 +21,10 @@ import {
     Server,
     Inbox,
     Users,
+    Smartphone,
 } from 'lucide-react';
 import ThemeToggle from '../Components/ThemeToggle';
+import PwaInstallPrompt from '../Components/PwaInstallPrompt';
 
 export default function AdminLayout({ children, title, fullWidth = false, noScroll = false }) {
     const { auth, unreadContactsCount, unreadMailboxCount, pendingCommentsCount, blockedBotsCount, flash, adminPrefix = 'admin', dbHealth } = usePage().props;
@@ -191,6 +193,25 @@ export default function AdminLayout({ children, title, fullWidth = false, noScro
 
                 {/* Sidebar Bottom: User & Live Site & Logout */}
                 <div className="p-4 border-t border-site-border space-y-2.5 bg-slate-950/40 font-sans">
+                    <PwaInstallPrompt
+                        lang="tr"
+                        storageKey="admin_pwa_install_dismissed_at"
+                        appName="MT Admin"
+                        title="Yönetim Panelini Yükle"
+                        description="Admin panelini ayrı bir mobil uygulama olarak ana ekranınıza ekleyin."
+                        renderTrigger={({ canInstall, onInstall }) =>
+                            canInstall ? (
+                                <button
+                                    type="button"
+                                    onClick={onInstall}
+                                    className="w-full flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold text-site-accent bg-site-accent/10 border border-site-accent/30 hover:bg-site-accent hover:text-slate-950 transition-all cursor-pointer"
+                                >
+                                    <Smartphone className="w-3.5 h-3.5" />
+                                    <span>Admin Uygulamasını Yükle</span>
+                                </button>
+                            ) : null
+                        }
+                    />
                     <a
                         href="/"
                         target="_blank"

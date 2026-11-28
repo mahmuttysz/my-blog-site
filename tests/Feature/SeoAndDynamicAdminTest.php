@@ -153,4 +153,43 @@ class SeoAndDynamicAdminTest extends TestCase
         $swResponse->assertStatus(200);
         $swResponse->assertHeader('Service-Worker-Allowed', '/');
     }
+
+    /**
+     * Test Admin Panel has an isolated PWA manifest and service worker scoped to the dynamic admin prefix.
+     */
+    public function test_admin_pwa_manifest_and_service_worker_are_isolated(): void
+    {
+        $adminPrefix = trim((string) config('app.admin_prefix', 'admin'), '/');
+
+        // 1. Admin Manifest (accessible on admin prefix, noindex protected)
+        $manifestResponse = $this->get("/{$adminPrefix}/manifest.json");
+        $manifestResponse->assertStatus(200);
+        $manifestResponse->assertHeader('X-Robots-Tag', 'noindex, nofollow, noarchive, nosnippet');
+        $manifest = json_decode($manifestResponse->getContent(), true);
+        $this->assertIsArray($manifest);
+        $this->assertEquals('standalone', $manifest['display']);
+        $this->assertEquals("/{$adminPrefix}/", $manifest['id']);
+        $this->assertEquals("/{$adminPrefix}/", $manifest['scope']);
+        $this->assertEquals("/{$adminPrefix}/dashboard", $manifest['start_url']);
+
+        // 2. Admin Service Worker (scoped to admin prefix, noindex protected)
+        $swResponse = $this->get("/{$adminPrefix}/sw.js");
+        $swResponse->assertStatus(200);
+        $swResponse->assertHeader('X-Robots-Tag', 'noindex, nofollow, noarchive, nosnippet');
+        $swResponse->assertHeader('Service-Worker-Allowed', "/{$adminPrefix}/");
+
+        // 3. Login page references admin manifest & SW, while public home references root manifest & SW
+        $loginResponse = $this->get("/{$adminPrefix}/login");
+        $loginResponse->assertStatus(200);
+        $loginResponse->assertSee("href=\"/{$adminPrefix}/manifest.json\"", false);
+        $loginResponse->assertSee("content=\"/{$adminPrefix}/sw.js\"", false);
+
+        $homeResponse = $this->get('/');
+        $homeResponse->assertStatus(200);
+        $homeResponse->assertSee('href="/manifest.json"', false);
+        $homeResponse->assertSee('content="/sw.js"', false);
+        $homeResponse->assertDontSee("/{$adminPrefix}/manifest.json", false);
+        $homeResponse->assertDontSee("/{$adminPrefix}/sw.js", false);
+        $homeResponse->assertDontSee('"adminPrefix":"'.$adminPrefix.'"', false);
+    }
 }

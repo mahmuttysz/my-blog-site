@@ -199,12 +199,20 @@
     @endif
 
     <!-- PWA & Mobile App Capabilities -->
-    <link rel="manifest" href="/manifest.json">
+    @if ($isAdmin)
+        <link rel="manifest" href="/{{ $adminPrefix }}/manifest.json">
+        <meta name="pwa-sw" content="/{{ $adminPrefix }}/sw.js" data-scope="/{{ $adminPrefix }}/">
+        <meta name="apple-mobile-web-app-title" content="MT Admin">
+        <meta name="application-name" content="MT Admin">
+    @else
+        <link rel="manifest" href="/manifest.json">
+        <meta name="pwa-sw" content="/sw.js" data-scope="/">
+        <meta name="apple-mobile-web-app-title" content="Mahmut Tüysüz">
+        <meta name="application-name" content="Mahmut Tüysüz">
+    @endif
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="Mahmut Tüysüz">
-    <meta name="application-name" content="Mahmut Tüysüz">
 
     <!-- Favicon & PWA Icons -->
     <link rel="icon" type="{{ $faviconType }}" href="{{ $favicon }}">

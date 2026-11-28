@@ -1,9 +1,10 @@
 import React from 'react';
 import { Head, useForm, Link, usePage } from '@inertiajs/react';
-import { Terminal, User, ArrowLeft, Loader2, KeyRound } from 'lucide-react';
+import { Terminal, User, ArrowLeft, Loader2, KeyRound, Smartphone } from 'lucide-react';
 import ThemeToggle from '../../Components/ThemeToggle';
 import PasswordField from '../../Components/PasswordField';
 import TurnstileWidget from '../../Components/TurnstileWidget';
+import PwaInstallPrompt from '../../Components/PwaInstallPrompt';
 
 export default function Login({ isLocal = false }) {
     const { adminPrefix = 'admin', flash } = usePage().props;
@@ -52,7 +53,28 @@ export default function Login({ isLocal = false }) {
                         <ArrowLeft className="w-4 h-4" />
                         <span>Portfolyoya Dön</span>
                     </Link>
-                    <ThemeToggle />
+                    <div className="flex items-center gap-2">
+                        <PwaInstallPrompt
+                            lang="tr"
+                            storageKey="admin_pwa_install_dismissed_at"
+                            appName="MT Admin"
+                            title="Yönetim Panelini Yükle"
+                            description="Admin panelini ayrı bir mobil uygulama olarak ana ekranınıza ekleyin. Giriş yaparak kullanabilirsiniz."
+                            renderTrigger={({ canInstall, onInstall }) =>
+                                canInstall ? (
+                                    <button
+                                        type="button"
+                                        onClick={onInstall}
+                                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-site-accent/40 bg-site-accent/10 text-xs font-mono text-site-accent hover:bg-site-accent hover:text-slate-950 transition-colors cursor-pointer"
+                                    >
+                                        <Smartphone className="w-3.5 h-3.5" />
+                                        <span>Uygulamayı Yükle</span>
+                                    </button>
+                                ) : null
+                            }
+                        />
+                        <ThemeToggle />
+                    </div>
                 </div>
 
                 {/* Card Container */}
