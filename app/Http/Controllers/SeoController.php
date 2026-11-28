@@ -49,6 +49,7 @@ class SeoController extends Controller
             "Disallow: /{$adminPrefix}",
             'Disallow: /api/',
             'Allow: /',
+            'Allow: /blog',
             'Allow: /blog/',
             'Allow: /sitemap.xml',
             '',

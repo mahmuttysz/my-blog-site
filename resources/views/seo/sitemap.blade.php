@@ -23,6 +23,17 @@
         <xhtml:link rel="alternate" hreflang="x-default" href="{{ url('/') }}"/>
     </url>
 
+    <!-- Blog Listing Page -->
+    <url>
+        <loc>{{ url('/blog') }}</loc>
+        <lastmod>{{ $latestDate }}</lastmod>
+        <changefreq>daily</changefreq>
+        <priority>0.9</priority>
+        <xhtml:link rel="alternate" hreflang="tr" href="{{ url('/blog') }}"/>
+        <xhtml:link rel="alternate" hreflang="en" href="{{ url('/blog?lang=en') }}"/>
+        <xhtml:link rel="alternate" hreflang="x-default" href="{{ url('/blog') }}"/>
+    </url>
+
     <!-- Articles / Blogs (Turkish & English with dedicated slugs) -->
     @foreach ($blogs as $blog)
         @php

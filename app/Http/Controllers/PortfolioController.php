@@ -36,7 +36,7 @@ class PortfolioController extends Controller
         $skills = SiteSetting::get('skills', []);
         $projects = Project::orderBy('sort_order')->get();
         $experiences = Experience::chronological()->get();
-        $blogs = Blog::where('is_published', true)->chronological()->get();
+        $blogs = Blog::where('is_published', true)->chronological()->take(4)->get();
         $socials = SocialLink::active()->orderBy('sort_order')->get();
         $branding = SiteSetting::get('branding', []);
 
@@ -48,6 +48,115 @@ class PortfolioController extends Controller
             'blogs' => $blogs,
             'socials' => $socials,
             'branding' => $branding,
+        ]);
+    }
+
+    /**
+     * Display dedicated blog listing page with all published articles (4 per page).
+     */
+    public function blogs(Request $request): Response
+    {
+        $profile = SiteSetting::get('profile', []);
+        $socials = SocialLink::active()->orderBy('sort_order')->get();
+        $branding = SiteSetting::get('branding', []);
+        $initialLang = $request->query('lang') === 'en' ? 'en' : 'tr';
+
+        $search = trim((string) $request->query('search', ''));
+        $rawTags = $request->query('tags', $request->query('tag', []));
+        if (is_string($rawTags)) {
+            $rawTags = explode(',', $rawTags);
+        }
+        $selectedTags = collect(is_array($rawTags) ? $rawTags : [])
+            ->map(fn ($t) => trim((string) $t))
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
+        $query = Blog::where('is_published', true)->chronological();
+
+        if ($search !== '') {
+            $query->where(function ($q) use ($search) {
+                $q->where('title_tr', 'like', "%{$search}%")
+                    ->orWhere('title_en', 'like', "%{$search}%")
+                    ->orWhere('summary_tr', 'like', "%{$search}%")
+                    ->orWhere('summary_en', 'like', "%{$search}%");
+            });
+        }
+
+        if (! empty($selectedTags)) {
+            $query->where(function ($q) use ($selectedTags) {
+                foreach ($selectedTags as $selectedTag) {
+                    $q->orWhereJsonContains('tags', $selectedTag);
+                }
+            });
+        }
+
+        $blogs = $query->paginate(4)->withQueryString();
+
+        $allTags = Blog::where('is_published', true)
+            ->pluck('tags')
+            ->flatten()
+            ->filter()
+            ->unique()
+            ->values();
+
+        $search = trim((string) $request->query('search', ''));
+        $rawTags = $request->query('tags', $request->query('tag', []));
+        if (is_string($rawTags)) {
+            $rawTags = explode(',', $rawTags);
+        }
+        $selectedTags = collect(is_array($rawTags) ? $rawTags : [])
+            ->map(fn ($t) => trim((string) $t))
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
+        $query = Blog::where('is_published', true)->chronological();
+
+        if ($search !== '') {
+            $query->where(function ($q) use ($search) {
+                $q->where('title_tr', 'like', "%{$search}%")
+                    ->orWhere('title_en', 'like', "%{$search}%")
+                    ->orWhere('summary_tr', 'like', "%{$search}%")
+                    ->orWhere('summary_en', 'like', "%{$search}%");
+            });
+        }
+
+        if (! empty($selectedTags)) {
+            $query->where(function ($q) use ($selectedTags) {
+                foreach ($selectedTags as $selectedTag) {
+                    $q->orWhereJsonContains('tags', $selectedTag);
+                }
+            });
+        }
+
+        $blogs = $query->paginate(4)->withQueryString();
+
+        $allTags = Blog::where('is_published', true)
+            ->pluck('tags')
+            ->flatten()
+            ->filter()
+            ->unique()
+            ->values();
+
+        return Inertia::render('Blogs', [
+            'profile' => $profile,
+            'blogs' => $blogs,
+            'allTags' => $allTags,
+            'filters' => [
+                'search' => $search,
+                'tags' => $selectedTags,
+            ],
+            'allTags' => $allTags,
+            'filters' => [
+                'search' => $search,
+                'tags' => $selectedTags,
+            ],
+            'socials' => $socials,
+            'branding' => $branding,
+            'initialLang' => $initialLang,
         ]);
     }
 

@@ -29,6 +29,7 @@ Route::get('/sw.js', [SeoController::class, 'serviceWorker'])->name('pwa.sw');
 // Public Portfolio Routes
 Route::get('/', [PortfolioController::class, 'index'])->name('portfolio.home');
 Route::post('/contact', [PortfolioController::class, 'contact'])->middleware('throttle:5,1')->name('portfolio.contact');
+Route::get('/blog', [PortfolioController::class, 'blogs'])->name('portfolio.blogs');
 Route::get('/blog/{slug}', [PortfolioController::class, 'blogDetail'])->name('portfolio.blog');
 Route::post('/blog/{slug}/comment', [PortfolioController::class, 'storeComment'])->middleware('throttle:5,1')->name('portfolio.blog.comment');
 Route::post('/blog/{slug}/like', [PortfolioController::class, 'toggleLike'])->middleware('throttle:20,1')->name('portfolio.blog.like');

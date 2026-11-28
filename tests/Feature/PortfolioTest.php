@@ -321,4 +321,74 @@ class PortfolioTest extends TestCase
         $this->assertNull($experiences[0]['end_date']);
         $this->assertEquals('Adorel Lojistik Yazılım Bilişim Telekominikasyon A.Ş.', $experiences[0]['company']);
     }
+
+    /**
+     * Test homepage limits blogs to 4 latest posts while dedicated /blog page lists all published posts.
+     */
+    public function test_homepage_limits_blogs_to_four_and_blog_page_lists_all(): void
+    {
+        // Seeder already has 4 published blogs; create 2 more
+        Blog::create([
+            'title_tr' => 'Ekstra Blog 1',
+            'title_en' => 'Extra Blog 1',
+            'slug' => 'ekstra-blog-1',
+            'slug_en' => 'extra-blog-1',
+            'summary_tr' => 'Özet 1',
+            'summary_en' => 'Summary 1',
+            'content_tr' => 'İçerik 1',
+            'content_en' => 'Content 1',
+            'published_date' => now()->addDay()->toDateString(),
+            'read_time' => '3',
+            'is_published' => true,
+        ]);
+        Blog::create([
+            'title_tr' => 'Ekstra Blog 2',
+            'title_en' => 'Extra Blog 2',
+            'slug' => 'ekstra-blog-2',
+            'slug_en' => 'extra-blog-2',
+            'summary_tr' => 'Özet 2',
+            'summary_en' => 'Summary 2',
+            'content_tr' => 'İçerik 2',
+            'content_en' => 'Content 2',
+            'published_date' => now()->addDays(2)->toDateString(),
+            'read_time' => '4',
+            'is_published' => true,
+        ]);
+
+        $homeResponse = $this->get('/');
+        $homeResponse->assertStatus(200);
+        $homeResponse->assertInertia(fn (Assert $page) => $page
+            ->component('Home')
+            ->has('blogs', 4)
+        );
+
+        $blogsResponse = $this->get('/blog');
+        $blogsResponse->assertStatus(200);
+        $blogsResponse->assertInertia(fn (Assert $page) => $page
+            ->component('Blogs')
+            ->has('blogs.data', 4)
+            ->where('blogs.total', 6)
+            ->where('blogs.last_page', 2)
+        );
+
+        $blogsPage2Response = $this->get('/blog?page=2');
+        $blogsPage2Response->assertStatus(200);
+        $blogsPage2Response->assertInertia(fn (Assert $page) => $page
+            ->component('Blogs')
+            ->has('blogs.data', 2)
+            ->where('blogs.current_page', 2)
+        );
+
+        // Multi-tag filtering
+        Blog::where('slug', 'ekstra-blog-1')->update(['tags' => ['TagAlpha']]);
+        Blog::where('slug', 'ekstra-blog-2')->update(['tags' => ['TagBeta']]);
+
+        $multiTagResponse = $this->get('/blog?tags=TagAlpha,TagBeta');
+        $multiTagResponse->assertStatus(200);
+        $multiTagResponse->assertInertia(fn (Assert $page) => $page
+            ->component('Blogs')
+            ->where('blogs.total', 2)
+            ->where('filters.tags', ['TagAlpha', 'TagBeta'])
+        );
+    }
 }

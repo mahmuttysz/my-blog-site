@@ -192,4 +192,26 @@ class SeoAndDynamicAdminTest extends TestCase
         $homeResponse->assertDontSee("/{$adminPrefix}/sw.js", false);
         $homeResponse->assertDontSee('"adminPrefix":"'.$adminPrefix.'"', false);
     }
+
+    /**
+     * Test public /blog index page renders dedicated server-side SEO tags and is included in sitemap/robots.
+     */
+    public function test_public_blog_index_page_is_seo_indexable(): void
+    {
+        $response = $this->get('/blog');
+        $response->assertStatus(200);
+        $response->assertSee('name="robots" content="index, follow', false);
+        $response->assertSee('rel="canonical" href="'.url('/blog').'"', false);
+        $response->assertSee('rel="alternate" hreflang="tr" href="'.url('/blog').'"', false);
+        $response->assertSee('rel="alternate" hreflang="en" href="'.url('/blog?lang=en').'"', false);
+        $response->assertSee('CollectionPage', false);
+
+        $sitemapResponse = $this->get('/sitemap.xml');
+        $sitemapResponse->assertStatus(200);
+        $sitemapResponse->assertSee('<loc>'.url('/blog').'</loc>', false);
+
+        $robotsResponse = $this->get('/robots.txt');
+        $robotsResponse->assertStatus(200);
+        $robotsResponse->assertSee('Allow: /blog');
+    }
 }

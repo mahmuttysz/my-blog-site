@@ -23,6 +23,7 @@
     @php
         $pageData = $page['props'] ?? [];
         $isBlog = isset($pageData['blog']);
+        $isBlogIndex = ($page['component'] ?? '') === 'Blogs';
         $blog = $isBlog ? $pageData['blog'] : null;
         $adminPrefix = trim((string) config('app.admin_prefix', 'admin'), '/');
         $isAdmin = request()->is($adminPrefix . '*') || str_starts_with($page['component'] ?? '', 'Admin/');
@@ -138,6 +139,65 @@
         <!-- Schema.org JSON-LD for Google, Yandex, Bing -->
         <script type="application/ld+json">
         {!! json_encode($blogSchema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT) !!}
+        </script>
+    @elseif ($isBlogIndex)
+        @php
+            $isEn = request()->query('lang') === 'en';
+            $currentPage = max(1, (int) request()->query('page', 1));
+            $blogIndexTitle = $isEn ? 'Blog | Mahmut Tüysüz' : 'Blog & Teknik Yazılar | Mahmut Tüysüz';
+            $blogIndexDesc = $isEn
+                ? 'Technical articles on software engineering, DevOps, Laravel, React, Docker, and cloud architectures.'
+                : 'Yazılım geliştirme, DevOps, Laravel, React, Docker ve bulut mimarileri üzerine teknik makaleler.';
+            $blogIndexTrUrl = url('/blog');
+            $blogIndexEnUrl = url('/blog?lang=en');
+            $blogIndexCanonical = $currentPage > 1
+                ? url('/blog?' . http_build_query(array_filter(['lang' => $isEn ? 'en' : null, 'page' => $currentPage])))
+                : ($isEn ? $blogIndexEnUrl : $blogIndexTrUrl);
+            $blogIndexSchema = [
+                '@context' => 'https://schema.org',
+                '@type' => 'CollectionPage',
+                'inLanguage' => $isEn ? 'en-US' : 'tr-TR',
+                'name' => $blogIndexTitle,
+                'description' => $blogIndexDesc,
+                'url' => $blogIndexCanonical,
+                'isPartOf' => [
+                    '@type' => 'WebSite',
+                    '@id' => $siteUrl . '/#website',
+                    'url' => $siteUrl,
+                    'name' => 'Mahmut Tüysüz',
+                ],
+            ];
+        @endphp
+        <title inertia>{{ $blogIndexTitle }}</title>
+        <meta name="description" content="{{ $blogIndexDesc }}">
+        <meta name="author" content="Mahmut Tüysüz">
+        <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
+        <meta name="googlebot" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1">
+        <meta name="bingbot" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1">
+        <meta name="yandex" content="index, follow">
+        <link rel="canonical" href="{{ $blogIndexCanonical }}">
+        <link rel="alternate" hreflang="tr" href="{{ $blogIndexTrUrl }}">
+        <link rel="alternate" hreflang="en" href="{{ $blogIndexEnUrl }}">
+        <link rel="alternate" hreflang="x-default" href="{{ $blogIndexTrUrl }}">
+
+        <!-- Open Graph -->
+        <meta property="og:type" content="website">
+        <meta property="og:site_name" content="Mahmut Tüysüz">
+        <meta property="og:title" content="{{ $blogIndexTitle }}">
+        <meta property="og:description" content="{{ $blogIndexDesc }}">
+        <meta property="og:url" content="{{ $blogIndexCanonical }}">
+        <meta property="og:locale" content="{{ $isEn ? 'en_US' : 'tr_TR' }}">
+        <meta property="og:image" content="{{ $banner }}">
+
+        <!-- Twitter Card -->
+        <meta name="twitter:card" content="summary_large_image">
+        <meta name="twitter:title" content="{{ $blogIndexTitle }}">
+        <meta name="twitter:description" content="{{ $blogIndexDesc }}">
+        <meta name="twitter:image" content="{{ $banner }}">
+
+        <!-- Schema.org JSON-LD -->
+        <script type="application/ld+json">
+        {!! json_encode($blogIndexSchema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT) !!}
         </script>
     @else
         @php

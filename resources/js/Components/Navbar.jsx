@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Menu, X, Globe, Terminal } from 'lucide-react';
+import { router } from '@inertiajs/react';
+import { Menu, X, Terminal } from 'lucide-react';
 import ThemeToggle from './ThemeToggle';
 
 export default function Navbar({ lang, setLang }) {
@@ -20,7 +21,9 @@ export default function Navbar({ lang, setLang }) {
         const element = document.querySelector(href);
         if (element) {
             element.scrollIntoView({ behavior: 'smooth' });
+            return;
         }
+        router.visit(href === '#hero' ? '/' : `/${href}`);
     };
 
     return (

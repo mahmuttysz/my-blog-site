@@ -39,6 +39,14 @@ html.dark {
 }
 
 /* Base Theme Styling */
+html {
+    scroll-padding-top: 4.5rem;
+}
+
+section[id] {
+    scroll-margin-top: 4.5rem;
+}
+
 html, body {
     background-color: var(--site-bg);
     color: var(--site-text);
