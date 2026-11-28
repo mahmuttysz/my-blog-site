@@ -66,9 +66,10 @@ export default function ForgotPassword() {
                                 <input
                                     type="email"
                                     required
+                                    autoComplete="off"
                                     value={data.email}
                                     onChange={(e) => setData('email', e.target.value)}
-                                    placeholder="admin@mahmuttuysuz.net"
+                                    placeholder="E-posta adresiniz"
                                     className="w-full pl-10 pr-3.5 py-2.5 rounded-lg border border-site-border bg-site-bg text-slate-100 text-sm focus:outline-none focus:border-site-accent focus:ring-1 focus:ring-site-accent transition-all"
                                 />
                             </div>

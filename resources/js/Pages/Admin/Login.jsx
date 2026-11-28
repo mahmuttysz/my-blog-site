@@ -111,10 +111,12 @@ export default function Login({ isLocal = false }) {
                                 <input
                                     type="text"
                                     required
-                                    autoComplete="username"
+                                    autoComplete="off"
+                                    autoCapitalize="none"
+                                    spellCheck={false}
                                     value={data.login}
                                     onChange={(e) => setData('login', e.target.value)}
-                                    placeholder="mahmut veya admin@mahmuttuysuz.net"
+                                    placeholder="Kullanıcı adı veya e-posta"
                                     className="w-full pl-10 pr-3.5 py-2.5 rounded-lg border border-site-border bg-site-bg text-slate-100 text-sm focus:outline-none focus:border-site-accent focus:ring-1 focus:ring-site-accent font-sans transition-all"
                                 />
                             </div>

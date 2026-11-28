@@ -133,66 +133,64 @@ export default function AdminLayout({ children, title, fullWidth = false, noScro
 
             {/* Sidebar */}
             <aside
-                className={`fixed md:sticky top-0 left-0 z-40 h-screen w-64 lg:w-72 bg-site-card border-r border-site-border flex flex-col justify-between transition-transform duration-200 md:translate-x-0 ${
+                className={`fixed md:sticky top-0 left-0 z-40 h-dvh w-64 lg:w-72 bg-site-card border-r border-site-border flex flex-col transition-transform duration-200 md:translate-x-0 ${
                     mobileOpen ? 'translate-x-0' : '-translate-x-full'
                 }`}
             >
                 {/* Sidebar Top: Logo */}
-                <div>
-                    <div className="h-16 flex items-center gap-3 px-6 border-b border-site-border font-sans">
-                        <span className="p-2 rounded-lg bg-site-accent/15 border border-site-accent/30 text-site-accent">
-                            <Terminal className="w-5 h-5" />
-                        </span>
-                        <div>
-                            <div className="text-sm font-bold text-white leading-tight">
-                                Mahmut Tüysüz
-                            </div>
-                            <div className="text-xs font-semibold text-site-accent tracking-wider font-sans">
-                                YÖNETİM PANELİ
-                            </div>
+                <div className="h-16 flex items-center gap-3 px-6 border-b border-site-border font-sans shrink-0">
+                    <span className="p-2 rounded-lg bg-site-accent/15 border border-site-accent/30 text-site-accent">
+                        <Terminal className="w-5 h-5" />
+                    </span>
+                    <div>
+                        <div className="text-sm font-bold text-white leading-tight">
+                            Mahmut Tüysüz
+                        </div>
+                        <div className="text-xs font-semibold text-site-accent tracking-wider font-sans">
+                            YÖNETİM PANELİ
                         </div>
                     </div>
-
-                    {/* Nav Items */}
-                    <nav className="p-4 space-y-1.5 font-sans">
-                        {navItems.map((item) => {
-                            const Icon = item.icon;
-                            const isActive = currentUrl.startsWith(item.href);
-
-                            return (
-                                <Link
-                                    key={item.href}
-                                    href={item.href}
-                                    onClick={() => setMobileOpen(false)}
-                                    className={`flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-all ${
-                                        isActive
-                                            ? 'bg-site-accent text-slate-950 font-semibold shadow-md shadow-site-accent/20'
-                                            : 'text-slate-300 hover:text-white hover:bg-slate-850/80'
-                                    }`}
-                                >
-                                    <div className="flex items-center gap-3 min-w-0 flex-1">
-                                        <Icon className="w-4 h-4 shrink-0" />
-                                        <span className="leading-snug break-words">{item.label}</span>
-                                    </div>
-                                    {item.badge && (
-                                        <span
-                                            className={`px-2 py-0.5 text-xs rounded-full font-medium whitespace-nowrap shrink-0 ${
-                                                isActive
-                                                    ? 'bg-slate-950 text-site-accent font-bold'
-                                                    : item.badgeColor
-                                            }`}
-                                        >
-                                            {item.badge}
-                                        </span>
-                                    )}
-                                </Link>
-                            );
-                        })}
-                    </nav>
                 </div>
 
+                {/* Nav Items (Scrollable on short/mobile screens) */}
+                <nav className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 space-y-1.5 font-sans">
+                    {navItems.map((item) => {
+                        const Icon = item.icon;
+                        const isActive = currentUrl.startsWith(item.href);
+
+                        return (
+                            <Link
+                                key={item.href}
+                                href={item.href}
+                                onClick={() => setMobileOpen(false)}
+                                className={`flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-all ${
+                                    isActive
+                                        ? 'bg-site-accent text-slate-950 font-semibold shadow-md shadow-site-accent/20'
+                                        : 'text-slate-300 hover:text-white hover:bg-slate-850/80'
+                                }`}
+                            >
+                                <div className="flex items-center gap-3 min-w-0 flex-1">
+                                    <Icon className="w-4 h-4 shrink-0" />
+                                    <span className="leading-snug break-words">{item.label}</span>
+                                </div>
+                                {item.badge && (
+                                    <span
+                                        className={`px-2 py-0.5 text-xs rounded-full font-medium whitespace-nowrap shrink-0 ${
+                                            isActive
+                                                ? 'bg-slate-950 text-site-accent font-bold'
+                                                : item.badgeColor
+                                        }`}
+                                    >
+                                        {item.badge}
+                                    </span>
+                                )}
+                            </Link>
+                        );
+                    })}
+                </nav>
+
                 {/* Sidebar Bottom: User & Live Site & Logout */}
-                <div className="p-4 border-t border-site-border space-y-2.5 bg-slate-950/40 font-sans">
+                <div className="p-4 border-t border-site-border space-y-2.5 bg-slate-950/40 font-sans shrink-0">
                     <PwaInstallPrompt
                         lang="tr"
                         storageKey="admin_pwa_install_dismissed_at"
