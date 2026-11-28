@@ -655,6 +655,16 @@ export default function BlogsIndex({ blogs, status = 'active', activeCount = 0, 
                             </div>
 
                             <div>
+                                <label className="block text-sm font-medium text-slate-300 mb-1.5">Tam İçerik (EN - Markdown/Metin)</label>
+                                <textarea
+                                    rows={5}
+                                    value={data.content_en}
+                                    onChange={(e) => setData('content_en', e.target.value)}
+                                    className="w-full px-3.5 py-2.5 rounded-lg border border-site-border bg-site-bg text-slate-100 text-sm focus:border-site-accent outline-none font-mono text-xs"
+                                />
+                            </div>
+
+                            <div>
                                 <label className="block text-sm font-medium text-slate-300 mb-1.5">Etiketler (Virgülle ayırın)</label>
                                 <input
                                     type="text"
