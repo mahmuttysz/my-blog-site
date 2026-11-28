@@ -10,7 +10,9 @@ import {
     CheckCircle2,
     Loader2,
     User,
-    ShieldCheck
+    ShieldCheck,
+    BookOpen,
+    ArrowRight
 } from 'lucide-react';
 import Footer from '../Components/Footer';
 import TurnstileWidget from '../Components/TurnstileWidget';
@@ -130,14 +132,24 @@ export default function BlogDetail({ blog, comments = [], isLiked = false, recen
 
             {/* Header / Nav */}
             <header className="sticky top-0 z-50 backdrop-blur-md bg-site-bg/90 border-b border-site-border">
-                <div className="max-w-4xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-                    <Link
-                        href="/"
-                        className="inline-flex items-center gap-2 text-sm font-mono font-medium text-site-muted hover:text-site-accent transition-colors"
-                    >
-                        <ArrowLeft className="w-4 h-4" />
-                        <span>{lang === 'tr' ? 'Ana Sayfaya Dön' : 'Back to Home'}</span>
-                    </Link>
+                <div className="max-w-4xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+                        <Link
+                            href="/"
+                            className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-mono font-medium text-site-muted hover:text-site-accent transition-colors shrink-0"
+                        >
+                            <ArrowLeft className="w-4 h-4" />
+                            <span>{lang === 'tr' ? 'Ana Sayfa' : 'Home'}</span>
+                        </Link>
+                        <span className="text-site-border">/</span>
+                        <Link
+                            href={isTr ? '/blog' : '/blog?lang=en'}
+                            className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-mono font-medium text-site-muted hover:text-site-accent transition-colors shrink-0"
+                        >
+                            <BookOpen className="w-3.5 h-3.5 text-site-accent" />
+                            <span>{lang === 'tr' ? 'Tüm Blog Yazıları' : 'All Blog Posts'}</span>
+                        </Link>
+                    </div>
 
                     <div className="flex items-center gap-3">
                         <ThemeToggle />
@@ -459,9 +471,18 @@ export default function BlogDetail({ blog, comments = [], isLiked = false, recen
                 {/* Recent Blogs */}
                 {recentBlogs && recentBlogs.length > 0 && (
                     <div className="mt-16 pt-10 border-t border-site-border">
-                        <h3 className="text-lg font-bold text-site-text font-mono code-prefix mb-6">
-                            {isTr ? 'Diğer Yazılar' : 'Other Articles'}
-                        </h3>
+                        <div className="flex items-center justify-between gap-3 mb-6">
+                            <h3 className="text-lg font-bold text-site-text font-mono code-prefix">
+                                {isTr ? 'Diğer Yazılar' : 'Other Articles'}
+                            </h3>
+                            <Link
+                                href={isTr ? '/blog' : '/blog?lang=en'}
+                                className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-mono font-semibold text-site-accent hover:text-site-accent-hover transition-colors group shrink-0"
+                            >
+                                <span>{isTr ? 'Tüm Blog Yazıları' : 'All Blog Posts'}</span>
+                                <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-1" />
+                            </Link>
+                        </div>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             {recentBlogs.map((item) => (
                                 <Link
