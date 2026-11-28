@@ -144,11 +144,13 @@ class SeoAndDynamicAdminTest extends TestCase
         $manifest = json_decode($manifestResponse->getContent(), true);
         $this->assertIsArray($manifest);
         $this->assertEquals('standalone', $manifest['display']);
+        $this->assertEquals('/', $manifest['id']);
         $this->assertEquals('/', $manifest['start_url']);
         $this->assertNotEmpty($manifest['icons']);
 
         // 2. Service Worker
         $swResponse = $this->get('/sw.js');
         $swResponse->assertStatus(200);
+        $swResponse->assertHeader('Service-Worker-Allowed', '/');
     }
 }

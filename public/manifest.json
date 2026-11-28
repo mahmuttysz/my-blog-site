@@ -2,6 +2,7 @@
   "name": "Mahmut Tüysüz | Kişisel Portfolyo & Blog",
   "short_name": "Mahmut Tüysüz",
   "description": "Kıdemli Yazılım Geliştirme & DevOps Uzmanı - Portfolyo, Blog ve İletişim",
+  "id": "/",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

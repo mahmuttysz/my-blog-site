@@ -1,7 +1,8 @@
 import React from 'react';
 import { usePage } from '@inertiajs/react';
-import { ArrowUp } from 'lucide-react';
+import { ArrowUp, Smartphone } from 'lucide-react';
 import SocialIcon from './SocialIcon';
+import PwaInstallPrompt from './PwaInstallPrompt';
 
 export default function Footer({ profile, lang, socials = [] }) {
     const { dbHealth } = usePage().props;
@@ -46,6 +47,22 @@ export default function Footer({ profile, lang, socials = [] }) {
                             ))}
                         </div>
                     )}
+                    <PwaInstallPrompt
+                        lang={lang}
+                        renderTrigger={({ canInstall, onInstall }) =>
+                            canInstall ? (
+                                <button
+                                    type="button"
+                                    onClick={onInstall}
+                                    aria-label={isTr ? 'Uygulamayı Yükle' : 'Install App'}
+                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-site-accent/40 bg-site-accent/10 text-xs font-mono text-site-accent hover:bg-site-accent hover:text-slate-950 transition-colors cursor-pointer"
+                                >
+                                    <Smartphone className="w-3.5 h-3.5" />
+                                    <span>{isTr ? 'Uygulamayı Yükle' : 'Install App'}</span>
+                                </button>
+                            ) : null
+                        }
+                    />
                     <button
                         onClick={scrollToTop}
                         aria-label="Scroll to top"
