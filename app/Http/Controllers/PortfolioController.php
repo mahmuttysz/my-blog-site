@@ -116,6 +116,39 @@ class PortfolioController extends Controller
     }
 
     /**
+     * Display the public privacy notice in Turkish (/gizlilik) or English (/privacy).
+     */
+    public function privacy(Request $request): Response|RedirectResponse
+    {
+        $privacy = SiteSetting::privacyContent();
+        if (! $privacy['active']) {
+            abort(404);
+        }
+
+        $isEnglish = $request->routeIs('portfolio.privacy.en');
+
+        if ($isEnglish && $request->query('lang') === 'tr') {
+            return redirect()->route('portfolio.privacy');
+        }
+
+        if (! $isEnglish && $request->query('lang') === 'en') {
+            return redirect()->route('portfolio.privacy.en');
+        }
+
+        $stored = SiteSetting::query()->where('key', 'privacy_content')->first();
+        $content = trim($isEnglish ? $privacy['en'] : $privacy['tr']);
+
+        return Inertia::render('Privacy', [
+            'profile' => SiteSetting::get('profile', []),
+            'socials' => SocialLink::active()->orderBy('sort_order')->get(),
+            'branding' => SiteSetting::get('branding', []),
+            'content' => $content,
+            'updatedAt' => $stored?->updated_at?->toIso8601String(),
+            'initialLang' => $isEnglish ? 'en' : 'tr',
+        ]);
+    }
+
+    /**
      * Handle contact form submission with bot protection.
      */
     public function contact(Request $request, BotProtectionService $botService): RedirectResponse|JsonResponse

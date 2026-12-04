@@ -52,6 +52,7 @@ WORKDIR /var/www/html
 
 # Copy custom PHP configuration
 COPY docker/php/local.ini /usr/local/etc/php/conf.d/local.ini
+COPY docker/php/zz-timeout.conf /usr/local/etc/php-fpm.d/zz-timeout.conf
 
 # Copy entrypoint script (normalize LF line endings for Linux)
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh

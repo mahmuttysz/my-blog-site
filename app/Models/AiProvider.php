@@ -1,0 +1,142 @@
+<?php
+
+namespace App\Models;
+
+use Database\Factories\AiProviderFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class AiProvider extends Model
+{
+    public const DriverOpenAi = 'openai';
+
+    public const DriverAnthropic = 'anthropic';
+
+    public const DriverCloudflare = 'cloudflare';
+
+    public const BalanceNone = 'none';
+
+    public const BalanceDeepSeek = 'deepseek';
+
+    public const BalanceOpenRouter = 'openrouter';
+
+    public const BalanceAnthropic = 'anthropic';
+
+    public const BalanceCloudflare = 'cloudflare';
+
+    /** @use HasFactory<AiProviderFactory> */
+    use HasFactory;
+
+    /**
+     * @var array<int, string>
+     */
+    protected $fillable = [
+        'slug',
+        'name',
+        'base_url',
+        'balance_url',
+        'driver',
+        'balance_format',
+        'is_enabled',
+        'api_key',
+        'account_id',
+    ];
+
+    /**
+     * @var array<int, string>
+     */
+    protected $hidden = [
+        'api_key',
+    ];
+
+    /**
+     * @var array<string, string>
+     */
+    protected $casts = [
+        'is_enabled' => 'boolean',
+        'api_key' => 'encrypted',
+    ];
+
+    /**
+     * Get the route key for the model.
+     */
+    public function getRouteKeyName(): string
+    {
+        return 'slug';
+    }
+
+    /**
+     * Models configured for this provider.
+     */
+    public function models(): HasMany
+    {
+        return $this->hasMany(AiModel::class);
+    }
+
+    /**
+     * Whether the stored credentials are enough to call this provider.
+     */
+    public function hasCredentials(): bool
+    {
+        if ($this->driver === self::DriverCloudflare) {
+            return filled($this->api_key) && filled($this->account_id);
+        }
+
+        return filled($this->api_key);
+    }
+
+    /**
+     * Join a path onto the stored API base URL.
+     */
+    public function endpoint(string $path): string
+    {
+        return rtrim((string) $this->base_url, '/').'/'.ltrim($path, '/');
+    }
+
+    /**
+     * OpenAI-compatible chat completions URL.
+     */
+    public function chatCompletionsUrl(): string
+    {
+        return $this->endpoint('chat/completions');
+    }
+
+    /**
+     * Anthropic messages URL.
+     */
+    public function anthropicMessagesUrl(): string
+    {
+        return $this->endpoint('messages');
+    }
+
+    /**
+     * OpenAI-compatible image generation URL.
+     */
+    public function imagesUrl(): string
+    {
+        return $this->endpoint('images');
+    }
+
+    /**
+     * Cloudflare Workers AI run URL for one model.
+     */
+    public function cloudflareRunUrl(string $model): string
+    {
+        return $this->endpoint('accounts/'.rawurlencode((string) $this->account_id).'/ai/run/'.$model);
+    }
+
+    /**
+     * OpenRouter key endpoint derived from a credits balance URL.
+     */
+    public function openRouterKeyUrl(): ?string
+    {
+        $balanceUrl = $this->balance_url;
+
+        if (! is_string($balanceUrl) || ! preg_match('#/credits/?$#', $balanceUrl)) {
+            return null;
+        }
+
+        return preg_replace('#/credits/?$#', '/key', $balanceUrl);
+    }
+}

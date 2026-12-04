@@ -588,6 +588,84 @@ class AdminTest extends TestCase
     }
 
     /**
+     * Test the privacy notice is edited from site settings and published on both language URLs.
+     */
+    public function test_admin_can_edit_privacy_content_for_both_languages(): void
+    {
+        $response = $this->actingAs($this->admin)->post('/admin/settings', [
+            'section' => 'privacy',
+            'privacy_content' => [
+                'tr' => "# Saklanan bilgiler\n\nTürkçe gizlilik kaydı panelden gelir.",
+                'en' => "# What is stored\n\nThe English notice comes from the panel.",
+            ],
+        ]);
+
+        $response->assertRedirect('/admin/settings?tab=privacy');
+        $this->assertSame('info@mahmuttuysuz.net', SiteSetting::get('profile', [])['email'] ?? null);
+
+        $stored = SiteSetting::get('privacy_content', []);
+        $this->assertSame("# Saklanan bilgiler\n\nTürkçe gizlilik kaydı panelden gelir.", $stored['tr']);
+        $this->assertSame("# What is stored\n\nThe English notice comes from the panel.", $stored['en']);
+
+        $this->get('/gizlilik')->assertInertia(fn (Assert $page) => $page
+            ->where('initialLang', 'tr')
+            ->where('content', $stored['tr'])
+        );
+        $this->get('/privacy')->assertInertia(fn (Assert $page) => $page
+            ->where('initialLang', 'en')
+            ->where('content', $stored['en'])
+        );
+    }
+
+    /**
+     * Test a profile-tab save changes only the profile text and leaves the privacy notice.
+     */
+    public function test_profile_tab_save_does_not_replace_other_settings(): void
+    {
+        $privacyBefore = SiteSetting::get('privacy_content', []);
+
+        $response = $this->actingAs($this->admin)->post('/admin/settings', [
+            'section' => 'profile',
+            'profile' => [
+                'name' => 'Mahmut Tüysüz',
+                'title_tr' => 'Kıdemli Yazılım Mimarı',
+                'title_en' => 'Senior Software Architect',
+                'subtitle_tr' => 'Yeni spot',
+                'subtitle_en' => 'New spot',
+                'about_tr' => 'Yeni biyografi',
+                'about_en' => 'New biography',
+                'location' => 'İzmir',
+            ],
+        ]);
+
+        $response->assertRedirect('/admin/settings?tab=profile');
+        $profile = SiteSetting::get('profile', []);
+        $this->assertSame('Yeni biyografi', $profile['about_tr']);
+        $this->assertSame('info@mahmuttuysuz.net', $profile['email']);
+        $this->assertSame($privacyBefore, SiteSetting::get('privacy_content', []));
+    }
+
+    /**
+     * Test turning the privacy notice off hides both public URLs.
+     */
+    public function test_privacy_tab_can_hide_the_public_pages(): void
+    {
+        $response = $this->actingAs($this->admin)->post('/admin/settings', [
+            'section' => 'privacy',
+            'privacy_content' => [
+                'tr' => 'Gizli metin',
+                'en' => 'Hidden text',
+                'active' => false,
+            ],
+        ]);
+
+        $response->assertRedirect('/admin/settings?tab=privacy');
+        $this->assertFalse(SiteSetting::privacyContent()['active']);
+        $this->get('/gizlilik')->assertNotFound();
+        $this->get('/privacy')->assertNotFound();
+    }
+
+    /**
      * Test admin can upload blog cover image file.
      */
     public function test_admin_can_upload_blog_cover_image_file(): void
@@ -1253,6 +1331,8 @@ class AdminTest extends TestCase
         // Regular admin: blocked from superadmin-only routes
         $this->actingAs($regularAdmin)->get('/admin/users')->assertStatus(403);
         $this->actingAs($regularAdmin)->get('/admin/mailbox')->assertStatus(403);
+        $this->actingAs($regularAdmin)->get('/admin/ai-settings')->assertStatus(403);
+        $this->actingAs($regularAdmin)->get('/admin/ai-settings/usage')->assertStatus(403);
         $this->actingAs($regularAdmin)->get('/admin/mail-settings')->assertStatus(403);
 
         // Editor: allowed routes (Dashboard with blog-only stats, Blogs, Profile)
@@ -1276,6 +1356,8 @@ class AdminTest extends TestCase
         $this->actingAs($editor)->get('/admin/settings')->assertStatus(403);
         $this->actingAs($editor)->get('/admin/users')->assertStatus(403);
         $this->actingAs($editor)->get('/admin/mailbox')->assertStatus(403);
+        $this->actingAs($editor)->get('/admin/ai-settings')->assertStatus(403);
+        $this->actingAs($editor)->get('/admin/ai-settings/usage')->assertStatus(403);
         $this->actingAs($editor)->get('/admin/mail-settings')->assertStatus(403);
     }
 

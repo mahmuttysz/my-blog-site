@@ -1,8 +1,10 @@
 <?php
 
 use App\Http\Controllers\Admin\ActivityLogController;
+use App\Http\Controllers\Admin\AiSettingController;
 use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\BlogController;
+use App\Http\Controllers\Admin\BlogGenerationController;
 use App\Http\Controllers\Admin\CommentController;
 use App\Http\Controllers\Admin\ContactController;
 use App\Http\Controllers\Admin\DashboardController;
@@ -30,6 +32,8 @@ Route::get('/sw.js', [SeoController::class, 'serviceWorker'])->name('pwa.sw');
 Route::get('/', [PortfolioController::class, 'index'])->name('portfolio.home');
 Route::post('/contact', [PortfolioController::class, 'contact'])->middleware('throttle:5,1')->name('portfolio.contact');
 Route::get('/blog', [PortfolioController::class, 'blogs'])->name('portfolio.blogs');
+Route::get('/gizlilik', [PortfolioController::class, 'privacy'])->name('portfolio.privacy');
+Route::get('/privacy', [PortfolioController::class, 'privacy'])->name('portfolio.privacy.en');
 Route::get('/blog/{slug}', [PortfolioController::class, 'blogDetail'])->name('portfolio.blog');
 Route::post('/blog/{slug}/comment', [PortfolioController::class, 'storeComment'])->middleware('throttle:5,1')->name('portfolio.blog.comment');
 Route::post('/blog/{slug}/like', [PortfolioController::class, 'toggleLike'])->middleware('throttle:20,1')->name('portfolio.blog.like');
@@ -70,6 +74,9 @@ Route::middleware(['auth', 'admin.noindex', 'password.changed'])->prefix($adminP
     Route::put('/profile/password', [ProfileController::class, 'updatePassword'])->name('profile.password');
 
     // Blogs CRUD & Soft Delete Management (SuperAdmin, Admin, Editor)
+    Route::post('/blogs/generate/topic', [BlogGenerationController::class, 'topic'])->middleware('throttle:8,1')->name('blogs.generate.topic');
+    Route::post('/blogs/generate/article', [BlogGenerationController::class, 'article'])->middleware('throttle:8,1')->name('blogs.generate.article');
+    Route::post('/blogs/generate/cover', [BlogGenerationController::class, 'cover'])->middleware('throttle:8,1')->name('blogs.generate.cover');
     Route::post('/blogs/{id}/restore', [BlogController::class, 'restore'])->name('blogs.restore');
     Route::delete('/blogs/{id}/force', [BlogController::class, 'forceDelete'])->name('blogs.force');
     Route::resource('blogs', BlogController::class)->except(['create', 'show', 'edit']);
@@ -121,6 +128,16 @@ Route::middleware(['auth', 'admin.noindex', 'password.changed'])->prefix($adminP
 
     // SuperAdmin-Only Routes (Mail Server, Mailbox, Sub-Users)
     Route::middleware('role:superadmin')->group(function () {
+        Route::get('/ai-settings', [AiSettingController::class, 'index'])->name('ai-settings.index');
+        Route::post('/ai-settings', [AiSettingController::class, 'store'])->name('ai-settings.store');
+        Route::get('/ai-settings/usage', [AiSettingController::class, 'usage'])->middleware('throttle:20,1')->name('ai-settings.usage');
+        Route::post('/ai-settings/models/discover', [AiSettingController::class, 'discoverModels'])->middleware('throttle:20,1')->name('ai-settings.models.discover');
+        Route::put('/ai-settings/{provider}', [AiSettingController::class, 'update'])->name('ai-settings.update');
+        Route::delete('/ai-settings/{provider}', [AiSettingController::class, 'destroy'])->name('ai-settings.destroy');
+        Route::post('/ai-settings/formats', [AiSettingController::class, 'storeFormat'])->name('ai-settings.formats.store');
+        Route::put('/ai-settings/formats/{format}', [AiSettingController::class, 'updateFormat'])->name('ai-settings.formats.update');
+        Route::delete('/ai-settings/formats/{format}', [AiSettingController::class, 'destroyFormat'])->name('ai-settings.formats.destroy');
+
         // Mail Server Settings & Test
         Route::get('/mail-settings', [MailSettingController::class, 'index'])->name('mail-settings.index');
         Route::post('/mail-settings', [MailSettingController::class, 'update'])->name('mail-settings.update');

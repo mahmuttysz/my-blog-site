@@ -1,11 +1,11 @@
 import React from 'react';
-import { usePage } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import { ArrowUp, Smartphone } from 'lucide-react';
 import SocialIcon from './SocialIcon';
 import PwaInstallPrompt from './PwaInstallPrompt';
 
 export default function Footer({ profile, lang, socials = [] }) {
-    const { dbHealth } = usePage().props;
+    const { dbHealth, privacyActive = true } = usePage().props;
     const isTr = lang === 'tr';
 
     const scrollToTop = () => {
@@ -22,6 +22,14 @@ export default function Footer({ profile, lang, socials = [] }) {
                     <p className="text-xs sm:text-sm text-site-muted font-mono">
                         PHP Laravel, React, Inertia.js, Tailwind CSS &amp; {dbHealth?.label || 'MariaDB'} {isTr ? 'ile geliştirildi.' : 'powered.'}
                     </p>
+                    {privacyActive && (
+                        <Link
+                            href={isTr ? '/gizlilik' : '/privacy'}
+                            className="inline-flex text-xs font-mono text-site-muted hover:text-site-accent transition-colors"
+                        >
+                            {isTr ? 'Gizlilik' : 'Privacy'}
+                        </Link>
+                    )}
                 </div>
 
                 <div className="flex items-center gap-4">

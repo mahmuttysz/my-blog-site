@@ -16,6 +16,93 @@ use RuntimeException;
 class PortfolioSeeder extends Seeder
 {
     /**
+     * Default bilingual privacy notice stored under site_settings.privacy_content.
+     * A line that starts with "# " is a heading. A blank line separates paragraphs.
+     *
+     * @return array{tr: string, en: string, active: bool}
+     */
+    public static function defaultPrivacyContent(): array
+    {
+        return [
+            'active' => true,
+            'tr' => <<<'TEXT'
+# Kim tutuyor
+
+Bu site Mahmut Tüysüz tarafından işletilen kişisel bir portfolyo ve blogdur. İletişim formundan, yorumlardan ve ziyaret kayıtlarından gelen bilgiler yalnızca site sahibine aittir ve üçüncü kişilere satılmaz.
+
+Silme veya düzeltme için info@mahmuttuysuz.net adresine yazmanız yeterlidir.
+
+# İletişim formu
+
+Formda ad, e-posta, konu ve mesaj tutulur. Mesaj, yanıtlayabilmek için panelde kalır ve yapılandırılmışsa site sahibinin posta kutusuna da düşer. Size otomatik bir alındı postası gidebilir.
+
+Bu kayıtlar panelden silinene kadar durur.
+
+# Yorumlar ve beğeniler
+
+Yorumda ad, isteğe bağlı e-posta ve yorum metni tutulur. Yorum, onaylanmadan sitede görünmez. Onaylanmış yorum, silinene kadar yazının altında kalır.
+
+Beğeni, aynı kişinin tekrar sayılmaması için IP adresiyle eşlenir. Beğeni kaldırılınca bu eşleşme de kalkar.
+
+# Ziyaret kayıtları
+
+Açık sayfalarda IP adresi, tarayıcı bilgisi, bakılan adres, yönlendiren sayfa ve zaman kaydedilir. Bu kayıt güvenlik ve hangi sayfaların okunduğunu görmek içindir.
+
+60 günden eski ziyaret kayıtları her gün otomatik silinir.
+
+# Çerez ve tarayıcı kaydı
+
+Formların sahte istekten korunması için oturum çerezi kullanılır. Bu çerez sizi başka sitelerde takip etmez.
+
+Tema seçimi ve uygulama yükleme hatırlatmasının kapatılması yalnızca tarayıcınızda durur, sunucuya gönderilmez.
+
+# Dış hizmetler
+
+Yazı tipleri tarayıcınız tarafından Google Fonts üzerinden yüklenir. İletişim ve yorum formunda bot doğrulaması açıksa kontrol Cloudflare Turnstile ile yapılır; bu kontrol sırasında Cloudflare kendi hizmet şartlarına göre teknik veri işler.
+
+Posta, sizin yazdığınız adrese yanıt vermek için sitenin kendi posta sunucusu üzerinden gider.
+TEXT,
+            'en' => <<<'TEXT'
+# Who holds it
+
+This site is a personal portfolio and blog run by Mahmut Tüysüz. Details from the contact form, comments, and visit logs stay with the site owner and are not sold.
+
+Write to info@mahmuttuysuz.net to ask for a correction or deletion.
+
+# Contact form
+
+The form stores your name, email, subject, and message. The message stays in the admin panel so it can be answered, and it is also copied to the site mailbox when mail is configured. You may receive an automatic acknowledgement.
+
+These records stay until they are deleted from the panel.
+
+# Comments and likes
+
+A comment stores the name, an optional email, and the comment text. It is not shown until it is approved. An approved comment stays under the article until it is deleted.
+
+A like is tied to an IP address so the same person is not counted twice. Removing the like removes that match.
+
+# Visit logs
+
+Public pages record the IP address, browser, requested URL, referring page, and time. The log is there for security and to see which pages are read.
+
+Visit logs older than 60 days are deleted automatically every day.
+
+# Cookies and browser storage
+
+A session cookie protects forms against forged requests. It does not follow you across other sites.
+
+The theme choice and a dismissed install prompt stay in your browser only and are not sent to the server.
+
+# Outside services
+
+Fonts are loaded by your browser from Google Fonts. When bot checks are enabled on the contact and comment forms, Cloudflare Turnstile performs the check and processes technical data under its own terms.
+
+Mail goes through the site's own mail server so a reply can reach the address you wrote.
+TEXT,
+        ];
+    }
+
+    /**
      * Run the database seeds.
      */
     public function run(): void
@@ -97,6 +184,11 @@ class PortfolioSeeder extends Seeder
                     'tech_stack_count' => '25+',
                 ],
             ]
+        );
+
+        SiteSetting::firstOrCreate(
+            ['key' => 'privacy_content'],
+            ['value' => self::defaultPrivacyContent()]
         );
 
         // Tech stack categories for the skills section

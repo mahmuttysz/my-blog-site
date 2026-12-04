@@ -23,6 +23,28 @@
         <xhtml:link rel="alternate" hreflang="x-default" href="{{ url('/') }}"/>
     </url>
 
+    @if ($privacyActive)
+    <!-- Privacy notice -->
+    <url>
+        <loc>{{ url('/gizlilik') }}</loc>
+        <lastmod>{{ $latestDate }}</lastmod>
+        <changefreq>yearly</changefreq>
+        <priority>0.3</priority>
+        <xhtml:link rel="alternate" hreflang="tr" href="{{ url('/gizlilik') }}"/>
+        <xhtml:link rel="alternate" hreflang="en" href="{{ url('/privacy') }}"/>
+        <xhtml:link rel="alternate" hreflang="x-default" href="{{ url('/gizlilik') }}"/>
+    </url>
+    <url>
+        <loc>{{ url('/privacy') }}</loc>
+        <lastmod>{{ $latestDate }}</lastmod>
+        <changefreq>yearly</changefreq>
+        <priority>0.3</priority>
+        <xhtml:link rel="alternate" hreflang="tr" href="{{ url('/gizlilik') }}"/>
+        <xhtml:link rel="alternate" hreflang="en" href="{{ url('/privacy') }}"/>
+        <xhtml:link rel="alternate" hreflang="x-default" href="{{ url('/gizlilik') }}"/>
+    </url>
+    @endif
+
     <!-- Blog Listing Page -->
     <url>
         <loc>{{ url('/blog') }}</loc>

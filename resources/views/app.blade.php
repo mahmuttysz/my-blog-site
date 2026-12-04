@@ -24,6 +24,7 @@
         $pageData = $page['props'] ?? [];
         $isBlog = isset($pageData['blog']);
         $isBlogIndex = ($page['component'] ?? '') === 'Blogs';
+        $isPrivacy = ($page['component'] ?? '') === 'Privacy';
         $blog = $isBlog ? $pageData['blog'] : null;
         $adminPrefix = trim((string) config('app.admin_prefix', 'admin'), '/');
         $isAdmin = request()->is($adminPrefix . '*') || str_starts_with($page['component'] ?? '', 'Admin/');
@@ -199,6 +200,33 @@
         <script type="application/ld+json">
         {!! json_encode($blogIndexSchema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT) !!}
         </script>
+    @elseif ($isPrivacy)
+        @php
+            $isEn = request()->is('privacy');
+            $profile = is_array($pageData['profile'] ?? null) ? $pageData['profile'] : [];
+            $ownerName = $profile['name'] ?? 'Mahmut Tüysüz';
+            $privacyTitle = $isEn ? 'Privacy | '.$ownerName : 'Gizlilik | '.$ownerName;
+            $privacyDesc = $isEn
+                ? 'What this site stores, how long it keeps it, and how to ask for deletion.'
+                : 'Bu sitede hangi bilgilerin tutulduğu, ne kadar saklandığı ve silinmesini nasıl isteyeceğiniz.';
+            $privacyTrUrl = url('/gizlilik');
+            $privacyEnUrl = url('/privacy');
+            $privacyCanonical = $isEn ? $privacyEnUrl : $privacyTrUrl;
+        @endphp
+        <title inertia>{{ $privacyTitle }}</title>
+        <meta name="description" content="{{ $privacyDesc }}">
+        <meta name="author" content="{{ $ownerName }}">
+        <meta name="robots" content="index, follow">
+        <link rel="canonical" href="{{ $privacyCanonical }}">
+        <link rel="alternate" hreflang="tr" href="{{ $privacyTrUrl }}">
+        <link rel="alternate" hreflang="en" href="{{ $privacyEnUrl }}">
+        <link rel="alternate" hreflang="x-default" href="{{ $privacyTrUrl }}">
+        <meta property="og:type" content="website">
+        <meta property="og:site_name" content="{{ $ownerName }}">
+        <meta property="og:title" content="{{ $privacyTitle }}">
+        <meta property="og:description" content="{{ $privacyDesc }}">
+        <meta property="og:url" content="{{ $privacyCanonical }}">
+        <meta property="og:locale" content="{{ $isEn ? 'en_US' : 'tr_TR' }}">
     @else
         @php
             $siteSchema = [

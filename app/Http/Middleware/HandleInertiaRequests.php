@@ -62,6 +62,7 @@ class HandleInertiaRequests extends Middleware
                 'site_key' => (string) config('services.turnstile.site_key'),
             ],
             'adminPrefix' => $isAdminRequest ? $adminPrefix : null,
+            'privacyActive' => fn () => SiteSetting::privacyContent()['active'],
             'dbHealth' => function () {
                 $driver = DB::connection()->getDriverName();
                 $label = match ($driver) {

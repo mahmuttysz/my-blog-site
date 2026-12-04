@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Blog;
+use App\Models\SiteSetting;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -23,6 +24,7 @@ class SeoController extends Controller
         $xml = view('seo.sitemap', [
             'blogs' => $blogs,
             'latestDate' => $latestDate,
+            'privacyActive' => SiteSetting::privacyContent()['active'],
         ])->render();
 
         return response($xml, 200, [
@@ -52,6 +54,18 @@ class SeoController extends Controller
             'Allow: /blog',
             'Allow: /blog/',
             'Allow: /sitemap.xml',
+        ];
+
+        if (SiteSetting::privacyContent()['active']) {
+            $lines[] = 'Allow: /gizlilik';
+            $lines[] = 'Allow: /privacy';
+        } else {
+            $lines[] = 'Disallow: /gizlilik';
+            $lines[] = 'Disallow: /privacy';
+        }
+
+        $lines = [
+            ...$lines,
             '',
             '# Yandex host directive',
             "Host: {$host}",

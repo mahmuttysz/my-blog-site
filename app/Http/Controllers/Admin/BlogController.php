@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Blog;
+use App\Services\Ai\AiCatalog;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -16,7 +17,7 @@ class BlogController extends Controller
     /**
      * Display a listing of blogs.
      */
-    public function index(Request $request): Response
+    public function index(Request $request, AiCatalog $catalog): Response
     {
         $status = $request->query('status', 'active');
 
@@ -33,6 +34,7 @@ class BlogController extends Controller
             'status' => $status,
             'activeCount' => $activeCount,
             'trashedCount' => $trashedCount,
+            'ai' => $catalog->forForms(),
         ]);
     }
 

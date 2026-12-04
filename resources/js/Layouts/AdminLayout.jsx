@@ -19,6 +19,7 @@ import {
     User,
     Share2,
     Server,
+    Sparkles,
     Inbox,
     Users,
     Smartphone,
@@ -89,6 +90,7 @@ export default function AdminLayout({ children, title, fullWidth = false, noScro
             },
         ] : []),
         ...(isSuperAdmin ? [
+            { href: `/${adminPrefix}/ai-settings`, label: 'AI Ayarları', icon: Sparkles },
             { href: `/${adminPrefix}/mail-settings`, label: 'E-posta Sunucusu', icon: Server },
             { href: `/${adminPrefix}/users`, label: 'Kullanıcılar', icon: Users },
         ] : []),

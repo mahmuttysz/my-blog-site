@@ -3,9 +3,11 @@
 namespace Tests\Feature;
 
 use App\Models\Blog;
+use App\Models\SiteSetting;
 use App\Models\User;
 use Database\Seeders\PortfolioSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class SeoAndDynamicAdminTest extends TestCase
@@ -213,5 +215,80 @@ class SeoAndDynamicAdminTest extends TestCase
         $robotsResponse = $this->get('/robots.txt');
         $robotsResponse->assertStatus(200);
         $robotsResponse->assertSee('Allow: /blog');
+    }
+
+    /**
+     * Test the public privacy notice is indexable in both languages and listed in the sitemap.
+     */
+    public function test_privacy_page_is_public_and_listed_in_the_sitemap(): void
+    {
+        $response = $this->get('/gizlilik');
+
+        $response->assertOk();
+        $response->assertInertia(fn (Assert $page) => $page
+            ->component('Privacy')
+            ->where('initialLang', 'tr')
+            ->where('profile.email', 'info@mahmuttuysuz.net')
+            ->where('content', fn (string $content) => str_contains($content, '60 günden eski ziyaret kayıtları'))
+        );
+        $response->assertSee('Gizlilik | Mahmut Tüysüz', false);
+        $response->assertSee('rel="canonical" href="'.url('/gizlilik').'"', false);
+
+        $english = $this->get('/privacy');
+        $english->assertOk();
+        $english->assertInertia(fn (Assert $page) => $page
+            ->component('Privacy')
+            ->where('initialLang', 'en')
+            ->where('content', fn (string $content) => str_contains($content, 'Visit logs older than 60 days'))
+        );
+        $english->assertSee('Privacy | Mahmut Tüysüz', false);
+        $english->assertSee('rel="canonical" href="'.url('/privacy').'"', false);
+
+        $this->get('/gizlilik?lang=en')->assertRedirect('/privacy');
+
+        $sitemap = $this->get('/sitemap.xml');
+        $sitemap->assertOk();
+        $sitemap->assertSee('<loc>'.url('/gizlilik').'</loc>', false);
+        $sitemap->assertSee('<loc>'.url('/privacy').'</loc>', false);
+
+        $robots = $this->get('/robots.txt');
+        $robots->assertOk();
+        $robots->assertSee('Allow: /gizlilik');
+        $robots->assertSee('Allow: /privacy');
+    }
+
+    /**
+     * Test a hidden privacy notice removes both language pages, links, and sitemap entries.
+     */
+    public function test_inactive_privacy_notice_is_hidden_in_both_languages(): void
+    {
+        $current = SiteSetting::privacyContent();
+        SiteSetting::updateOrCreate(
+            ['key' => 'privacy_content'],
+            ['value' => [
+                'tr' => $current['tr'],
+                'en' => $current['en'],
+                'active' => false,
+            ]]
+        );
+
+        $this->get('/gizlilik')->assertNotFound();
+        $this->get('/privacy')->assertNotFound();
+        $this->get('/gizlilik?lang=en')->assertNotFound();
+
+        $this->get('/')->assertInertia(fn (Assert $page) => $page
+            ->where('privacyActive', false)
+        );
+
+        $sitemap = $this->get('/sitemap.xml');
+        $sitemap->assertOk();
+        $sitemap->assertDontSee('<loc>'.url('/gizlilik').'</loc>', false);
+        $sitemap->assertDontSee('<loc>'.url('/privacy').'</loc>', false);
+
+        $robots = $this->get('/robots.txt');
+        $robots->assertOk();
+        $robots->assertSee('Disallow: /gizlilik');
+        $robots->assertSee('Disallow: /privacy');
+        $robots->assertDontSee('Allow: /gizlilik');
     }
 }

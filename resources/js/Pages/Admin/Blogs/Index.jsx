@@ -5,6 +5,8 @@ import { formatSiteDate } from '../../../utils/date';
 import DatePicker from '../../../Components/DatePicker';
 import ConfirmModal from '../../../Components/ConfirmModal';
 import ImageInput from '../../../Components/ImageInput';
+import CoverProviderField, { defaultModelIdentifier } from './CoverProviderField';
+import GenerateWizard from './GenerateWizard';
 import {
     Plus,
     Edit2,
@@ -18,7 +20,8 @@ import {
     Image,
     CheckCircle,
     Clock,
-    FileText
+    FileText,
+    Sparkles
 } from 'lucide-react';
 
 const calculateEstimatedReadTime = (content, summary) => {
@@ -28,9 +31,19 @@ const calculateEstimatedReadTime = (content, summary) => {
     return Math.max(1, Math.ceil(words / 200));
 };
 
-export default function BlogsIndex({ blogs, status = 'active', activeCount = 0, trashedCount = 0 }) {
+export default function BlogsIndex({ blogs, status = 'active', activeCount = 0, trashedCount = 0, ai = { text: null, images: [] } }) {
     const { adminPrefix = 'admin' } = usePage().props;
+    const imageProviders = ai.images || [];
     const [modalOpen, setModalOpen] = useState(false);
+    const [wizardOpen, setWizardOpen] = useState(false);
+    const [wizardSaving, setWizardSaving] = useState(false);
+    const [wizardError, setWizardError] = useState('');
+    const [coverBusy, setCoverBusy] = useState(false);
+    const [coverError, setCoverError] = useState('');
+    const [coverModel, setCoverModel] = useState('');
+    const [coverProvider, setCoverProvider] = useState(imageProviders[0]?.slug || '');
+    const [coverModelChoice, setCoverModelChoice] = useState(defaultModelIdentifier(imageProviders[0]?.models));
+    const [coverInputKey, setCoverInputKey] = useState(0);
     const [editingBlog, setEditingBlog] = useState(null);
 
     const [confirmState, setConfirmState] = useState({
@@ -58,8 +71,105 @@ export default function BlogsIndex({ blogs, status = 'active', activeCount = 0, 
         tags: '',
     });
 
+    const draftForm = (draft) => ({
+        title_tr: draft.title_tr || '',
+        title_en: draft.title_en || '',
+        slug: '',
+        slug_en: '',
+        summary_tr: draft.summary_tr || '',
+        summary_en: draft.summary_en || '',
+        content_tr: draft.content_tr || '',
+        content_en: draft.content_en || '',
+        published_date: new Date().toISOString().split('T')[0],
+        cover_image: draft.cover_image || '',
+        cover_image_file: null,
+        is_published: false,
+        tags: Array.isArray(draft.tags) ? draft.tags.join(', ') : '',
+    });
+
+    const resetCoverStatus = () => {
+        setCoverBusy(false);
+        setCoverError('');
+        setCoverModel('');
+    };
+
+    const generateCover = async () => {
+        const title = (data.title_tr || data.title_en || '').trim();
+
+        if (title === '') {
+            setCoverError('Görsel için önce bir başlık yazın.');
+            return;
+        }
+
+        if (coverProvider === '' || coverModelChoice === '') {
+            setCoverError('Görsel servisi kapalı. AI Ayarları sayfasından bir servis açın.');
+            return;
+        }
+
+        setCoverBusy(true);
+        setCoverError('');
+
+        try {
+            const response = await window.axios.post(`/${adminPrefix}/blogs/generate/cover`, {
+                title,
+                summary: data.summary_tr || data.summary_en || '',
+                content: data.content_tr || data.content_en || '',
+                provider: coverProvider,
+                model: coverModelChoice,
+            });
+            setData('cover_image', response.data.cover_image || '');
+            setData('cover_image_file', null);
+            setCoverModel(response.data.model || '');
+            setCoverInputKey((key) => key + 1);
+        } catch (error) {
+            const status = error?.response?.status;
+            const payload = error?.response?.data;
+            if (status === 419) {
+                setCoverError('Oturum süresi doldu. Sayfayı yenileyip tekrar deneyin.');
+            } else if (typeof payload?.message === 'string' && payload.message !== '' && !payload?.errors) {
+                setCoverError(payload.message);
+            } else {
+                const first = payload?.errors ? Object.values(payload.errors)[0] : null;
+                setCoverError(Array.isArray(first) && first[0] ? first[0] : 'Görsel üretilemedi. Tekrar deneyin.');
+            }
+        } finally {
+            setCoverBusy(false);
+        }
+    };
+
+    const useGeneratedDraft = (draft) => {
+        setEditingBlog(null);
+        resetCoverStatus();
+        setData(draftForm(draft));
+        setWizardOpen(false);
+        setModalOpen(true);
+    };
+
+    const saveGeneratedDraft = (draft) => {
+        const form = draftForm(draft);
+        setWizardSaving(true);
+        setWizardError('');
+        router.post(`/${adminPrefix}/blogs`, {
+            ...form,
+            tags: form.tags ? form.tags.split(',').map((tag) => tag.trim()).filter(Boolean) : [],
+        }, {
+            forceFormData: true,
+            onSuccess: () => {
+                setWizardOpen(false);
+                setWizardSaving(false);
+            },
+            onError: (errors) => {
+                const first = Object.values(errors)[0];
+                const message = Array.isArray(first) ? first[0] : first;
+                setWizardError(typeof message === 'string' && message !== '' ? message : 'Taslak kaydedilemedi.');
+                setWizardSaving(false);
+            },
+        });
+    };
+
     const openCreateModal = () => {
         setEditingBlog(null);
+        resetCoverStatus();
         reset();
         setData({
             title_tr: '',
@@ -81,6 +191,7 @@ export default function BlogsIndex({ blogs, status = 'active', activeCount = 0, 
 
     const openEditModal = (blog) => {
         setEditingBlog(blog);
+        resetCoverStatus();
         setData({
             title_tr: blog.title_tr,
             title_en: blog.title_en,
@@ -195,13 +306,27 @@ export default function BlogsIndex({ blogs, status = 'active', activeCount = 0, 
                     </p>
                 </div>
                 {!isTrashedView && (
-                    <button
-                        onClick={openCreateModal}
-                        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-site-accent text-slate-950 font-semibold text-sm font-sans hover:bg-site-accent-hover transition-colors shadow-lg shadow-site-accent/15 self-start sm:self-auto"
-                    >
-                        <Plus className="w-4 h-4" />
-                        <span>Yeni Yazı Ekle</span>
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setWizardError('');
+                                setWizardOpen(true);
+                            }}
+                            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-site-border bg-site-card text-slate-100 font-semibold text-sm font-sans hover:text-white hover:border-site-accent transition-colors"
+                        >
+                            <Sparkles className="w-4 h-4 text-site-accent" />
+                            <span>Otomatik Yazı</span>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={openCreateModal}
+                            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-site-accent text-slate-950 font-semibold text-sm font-sans hover:bg-site-accent-hover transition-colors shadow-lg shadow-site-accent/15"
+                        >
+                            <Plus className="w-4 h-4" />
+                            <span>Yeni Yazı Ekle</span>
+                        </button>
+                    </div>
                 )}
             </div>
 
@@ -613,6 +738,7 @@ export default function BlogsIndex({ blogs, status = 'active', activeCount = 0, 
 
                             {/* Cover Image Input with Switch (File or URL) and Live Preview */}
                             <ImageInput
+                                key={coverInputKey}
                                 label="Blog Kapak Görseli"
                                 urlValue={data.cover_image}
                                 fileValue={data.cover_image_file}
@@ -621,6 +747,37 @@ export default function BlogsIndex({ blogs, status = 'active', activeCount = 0, 
                                 accept="image/*"
                                 helperText="Arama motorları (Google, Yandex), sosyal paylaşımlar (LinkedIn, Twitter) ve blog listesinde bu görsel görüntülenir."
                             />
+
+                            <div className="flex flex-wrap items-end justify-between gap-3">
+                                <CoverProviderField
+                                    providers={imageProviders}
+                                    provider={coverProvider}
+                                    model={coverModelChoice}
+                                    disabled={coverBusy || processing}
+                                    onProviderChange={(slug) => {
+                                        const next = imageProviders.find((item) => item.slug === slug);
+                                        setCoverProvider(slug);
+                                        setCoverModelChoice(defaultModelIdentifier(next?.models));
+                                    }}
+                                    onModelChange={setCoverModelChoice}
+                                />
+                                <button
+                                    type="button"
+                                    onClick={generateCover}
+                                    disabled={coverBusy || processing}
+                                    className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-site-border bg-slate-900 text-slate-100 text-sm font-medium hover:border-site-accent disabled:opacity-50"
+                                >
+                                    <Sparkles className="w-4 h-4 text-site-accent" />
+                                    <span>{coverBusy ? 'Görsel üretiliyor…' : 'Yazıya göre görsel üret'}</span>
+                                </button>
+                            </div>
+                            {coverModel && (
+                                <p className="text-xs text-slate-400 font-mono">{coverModel}</p>
+                            )}
+                            {coverError && (
+                                <p className="text-xs text-rose-300">{coverError}</p>
+                            )}
+                            <p className="text-xs text-slate-400">Başlık, özet ve yazı metnine göre kapak üretir. Listede yalnızca AI Ayarları’nda açık olan servis ve modeller vardır.</p>
 
                             <div>
                                 <label className="block text-sm font-medium text-slate-300 mb-1.5">Özet (TR) *</label>
@@ -696,6 +853,17 @@ export default function BlogsIndex({ blogs, status = 'active', activeCount = 0, 
                     </div>
                 </div>
             )}
+
+            <GenerateWizard
+                open={wizardOpen}
+                adminPrefix={adminPrefix}
+                ai={ai}
+                saving={wizardSaving}
+                saveError={wizardError}
+                onClose={() => setWizardOpen(false)}
+                onEdit={useGeneratedDraft}
+                onSave={saveGeneratedDraft}
+            />
 
             {/* Confirmation Modal */}
             <ConfirmModal
