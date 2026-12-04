@@ -47,6 +47,31 @@ if [ -z "$APP_KEY" ]; then
     php artisan key:generate --force
 fi
 
+if [ "$APP_ENV" = "production" ]; then
+    if [ "$APP_KEY" = "base64:VNabII3RJcsW3WecEABMbl2k0l68menW5Q5agX1WKU4=" ]; then
+        echo "APP_KEY depoda yayimlanmis anahtarla ayni. Yeni bir anahtar uretin."
+        exit 1
+    fi
+
+    case "$APP_URL" in
+        https://*) ;;
+        *)
+            echo "APP_URL https:// ile baslamali."
+            exit 1
+            ;;
+    esac
+
+    if [ "$TURNSTILE_ENABLED" != "true" ] || [ -z "$TURNSTILE_SITE_KEY" ] || [ -z "$TURNSTILE_SECRET_KEY" ]; then
+        echo "Yayinda TURNSTILE_ENABLED=true ve Turnstile anahtarlari zorunlu."
+        exit 1
+    fi
+
+    if [ -z "$ADMIN_PASSWORD" ] || [ "${#ADMIN_PASSWORD}" -lt 12 ] || [ "$ADMIN_PASSWORD" = "password123" ]; then
+        echo "ADMIN_PASSWORD en az 12 karakter olmali ve password123 olamaz."
+        exit 1
+    fi
+fi
+
 # Run database migrations
 if [ "$RUN_MIGRATIONS" = "true" ] || [ -z "$RUN_MIGRATIONS" ]; then
     echo "Veritabani migration'lari calistiriliyor..."

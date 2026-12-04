@@ -18,10 +18,14 @@ Modern, dinamik ve çift dilli (TR / EN) kişisel portfolyo ve tam yetkili yöne
 
 Yönetim paneli **`/admin/login`** adresi üzerinden erişilebilir ve güvenli kimlik doğrulaması (`auth` middleware) ile korunmaktadır.
 
-### Varsayılan Yönetici Bilgileri
+### İlk kurulum yönetici bilgileri
+Seeder yöneticiyi yalnızca ilk oluşturmada ekler. Aynı kayıt tekrar çalışsa da mevcut şifreyi ve düzenlenmiş içerikleri geri yazmaz.
+
 - **Giriş URL'i:** `/admin/login`
 - **E-posta:** `admin@mahmuttuysuz.net`
-- **Şifre:** `password123`
+- **Yerel test şifresi:** `password123` (yalnızca `APP_ENV` üretim değilken ve `ADMIN_PASSWORD` boşken)
+
+Üretim `password123` ile açılmaz. `ADMIN_PASSWORD` en az 12 karakter olmalıdır. Eski kurulumda bu şifre kaldıysa panel yalnızca şifre değiştirme ekranına izin verir. Üretim ayrıca `https://` bir `APP_URL`, benzersiz `APP_KEY`, veritabanı şifreleri ve açık Turnstile anahtarları ister. İletişim postaları kuyruk işçisinde gider.
 
 ### Yönetim Modülleri:
 1. **Genel Bakış (Dashboard - `/admin/dashboard`):**

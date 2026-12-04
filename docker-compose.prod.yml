@@ -8,9 +8,14 @@ services:
     environment:
       APP_NAME: "${APP_NAME:-Mahmut Tüysüz Portfolio}"
       APP_ENV: production
-      APP_KEY: "${APP_KEY:-base64:VNabII3RJcsW3WecEABMbl2k0l68menW5Q5agX1WKU4=}"
+      APP_KEY: "${APP_KEY:?APP_KEY is required}"
       APP_DEBUG: "false"
-      APP_URL: "${APP_URL:-http://localhost}"
+      SESSION_SECURE_COOKIE: "true"
+      APP_URL: "${APP_URL:?APP_URL is required}"
+      TURNSTILE_ENABLED: "true"
+      TURNSTILE_SITE_KEY: "${TURNSTILE_SITE_KEY:?TURNSTILE_SITE_KEY is required}"
+      TURNSTILE_SECRET_KEY: "${TURNSTILE_SECRET_KEY:?TURNSTILE_SECRET_KEY is required}"
+      ADMIN_PASSWORD: "${ADMIN_PASSWORD:?ADMIN_PASSWORD is required}"
       ADMIN_PREFIX: "${ADMIN_PREFIX:-admin}"
       APP_TIMEZONE: Europe/Istanbul
       APP_LOCALE: tr
@@ -20,12 +25,12 @@ services:
       DB_PORT: 3306
       DB_DATABASE: "${DB_DATABASE:-portfolio_db}"
       DB_USERNAME: "${DB_USERNAME:-portfolio_user}"
-      DB_PASSWORD: "${DB_PASSWORD:-secret123}"
+      DB_PASSWORD: "${DB_PASSWORD:?DB_PASSWORD is required}"
       SESSION_DRIVER: database
       CACHE_STORE: database
       QUEUE_CONNECTION: database
       RUN_MIGRATIONS: "true"
-      SEED_DATABASE: "${SEED_DATABASE:-true}"
+      SEED_DATABASE: "${SEED_DATABASE:-false}"
     volumes:
       - app_public:/var/www/html/public
       - storage_data:/var/www/html/storage
@@ -60,9 +65,14 @@ services:
     environment:
       APP_NAME: "${APP_NAME:-Mahmut Tüysüz Portfolio}"
       APP_ENV: production
-      APP_KEY: "${APP_KEY:-base64:VNabII3RJcsW3WecEABMbl2k0l68menW5Q5agX1WKU4=}"
+      APP_KEY: "${APP_KEY:?APP_KEY is required}"
       APP_DEBUG: "false"
-      APP_URL: "${APP_URL:-http://localhost}"
+      SESSION_SECURE_COOKIE: "true"
+      APP_URL: "${APP_URL:?APP_URL is required}"
+      TURNSTILE_ENABLED: "true"
+      TURNSTILE_SITE_KEY: "${TURNSTILE_SITE_KEY:?TURNSTILE_SITE_KEY is required}"
+      TURNSTILE_SECRET_KEY: "${TURNSTILE_SECRET_KEY:?TURNSTILE_SECRET_KEY is required}"
+      ADMIN_PASSWORD: "${ADMIN_PASSWORD:?ADMIN_PASSWORD is required}"
       ADMIN_PREFIX: "${ADMIN_PREFIX:-admin}"
       APP_TIMEZONE: Europe/Istanbul
       APP_LOCALE: tr
@@ -72,7 +82,46 @@ services:
       DB_PORT: 3306
       DB_DATABASE: "${DB_DATABASE:-portfolio_db}"
       DB_USERNAME: "${DB_USERNAME:-portfolio_user}"
-      DB_PASSWORD: "${DB_PASSWORD:-secret123}"
+      DB_PASSWORD: "${DB_PASSWORD:?DB_PASSWORD is required}"
+      RUN_MIGRATIONS: "false"
+      SEED_DATABASE: "false"
+    volumes:
+      - storage_data:/var/www/html/storage
+    networks:
+      - portfolio_net
+    depends_on:
+      db:
+        condition: service_healthy
+
+  queue:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: portfolio_queue
+    restart: always
+    command: ["php", "artisan", "queue:work", "--sleep=1", "--tries=3", "--timeout=60"]
+    environment:
+      APP_NAME: "${APP_NAME:-Mahmut Tüysüz Portfolio}"
+      APP_ENV: production
+      APP_KEY: "${APP_KEY:?APP_KEY is required}"
+      APP_DEBUG: "false"
+      SESSION_SECURE_COOKIE: "true"
+      APP_URL: "${APP_URL:?APP_URL is required}"
+      TURNSTILE_ENABLED: "true"
+      TURNSTILE_SITE_KEY: "${TURNSTILE_SITE_KEY:?TURNSTILE_SITE_KEY is required}"
+      TURNSTILE_SECRET_KEY: "${TURNSTILE_SECRET_KEY:?TURNSTILE_SECRET_KEY is required}"
+      ADMIN_PASSWORD: "${ADMIN_PASSWORD:?ADMIN_PASSWORD is required}"
+      ADMIN_PREFIX: "${ADMIN_PREFIX:-admin}"
+      APP_TIMEZONE: Europe/Istanbul
+      APP_LOCALE: tr
+      APP_FALLBACK_LOCALE: tr
+      DB_CONNECTION: mariadb
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_DATABASE: "${DB_DATABASE:-portfolio_db}"
+      DB_USERNAME: "${DB_USERNAME:-portfolio_user}"
+      DB_PASSWORD: "${DB_PASSWORD:?DB_PASSWORD is required}"
+      QUEUE_CONNECTION: database
       RUN_MIGRATIONS: "false"
       SEED_DATABASE: "false"
     volumes:
@@ -88,10 +137,10 @@ services:
     container_name: portfolio_db
     restart: always
     environment:
-      MYSQL_ROOT_PASSWORD: "${DB_ROOT_PASSWORD:-rootsecret123}"
+      MYSQL_ROOT_PASSWORD: "${DB_ROOT_PASSWORD:?DB_ROOT_PASSWORD is required}"
       MYSQL_DATABASE: "${DB_DATABASE:-portfolio_db}"
       MYSQL_USER: "${DB_USERNAME:-portfolio_user}"
-      MYSQL_PASSWORD: "${DB_PASSWORD:-secret123}"
+      MYSQL_PASSWORD: "${DB_PASSWORD:?DB_PASSWORD is required}"
     volumes:
       - db_data:/var/lib/mysql
     networks:

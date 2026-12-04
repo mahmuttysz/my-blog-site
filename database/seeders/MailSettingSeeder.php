@@ -15,11 +15,11 @@ class MailSettingSeeder extends Seeder
         MailSetting::firstOrCreate(
             ['id' => 1],
             [
-                'mailer' => env('MAIL_MAILER', 'smtp'),
-                'host' => env('MAIL_HOST', 'smtp.gmail.com'),
-                'port' => (int) env('MAIL_PORT', 587),
-                'encryption' => env('MAIL_ENCRYPTION', 'tls'),
-                'verify_peer' => false,
+                'mailer' => config('mail.default', 'smtp'),
+                'host' => config('mail.mailers.smtp.host', '127.0.0.1'),
+                'port' => (int) config('mail.mailers.smtp.port', 587),
+                'encryption' => config('mail.mailers.smtp.encryption', 'tls'),
+                'verify_peer' => (bool) config('mail.mailers.smtp.verify_peer', true),
                 'is_active' => true,
             ]
         );

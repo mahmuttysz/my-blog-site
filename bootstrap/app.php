@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsurePasswordIsChanged;
 use App\Http\Middleware\EnsureUserRole;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\LogVisitorActivity;
@@ -16,7 +17,12 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->trustProxies(at: '*');
+        $middleware->trustProxies(at: [
+            '127.0.0.1',
+            '10.0.0.0/8',
+            '172.16.0.0/12',
+            '192.168.0.0/16',
+        ]);
 
         $middleware->web(append: [
             HandleInertiaRequests::class,
@@ -25,11 +31,8 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'admin.noindex' => PreventSearchEngineIndexing::class,
+            'password.changed' => EnsurePasswordIsChanged::class,
             'role' => EnsureUserRole::class,
-        ]);
-
-        $middleware->preventRequestForgery(except: [
-            'api/*',
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

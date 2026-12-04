@@ -11,6 +11,7 @@ use App\Models\SocialLink;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
+use RuntimeException;
 
 class PortfolioSeeder extends Seeder
 {
@@ -19,14 +20,25 @@ class PortfolioSeeder extends Seeder
      */
     public function run(): void
     {
-        // 0. Default Super Admin User (first user)
-        User::updateOrCreate(
+        // 0. Default Super Admin User (first user). Existing passwords are left untouched.
+        $initialPassword = (string) config('app.admin_initial_password');
+
+        if (app()->isProduction() && (strlen($initialPassword) < 12 || hash_equals('password123', $initialPassword))) {
+            throw new RuntimeException('ADMIN_PASSWORD en az 12 karakter olmalı ve password123 olamaz.');
+        }
+
+        if ($initialPassword === '') {
+            $initialPassword = 'password123';
+        }
+
+        User::firstOrCreate(
             ['email' => 'admin@mahmuttuysuz.net'],
             [
                 'name' => 'Mahmut Tüysüz',
                 'username' => 'mahmut',
                 'role' => 'superadmin',
-                'password' => Hash::make('password123'),
+                'password' => Hash::make($initialPassword),
+                'must_change_password' => false,
                 'email_verified_at' => now(),
             ]
         );
@@ -60,14 +72,14 @@ class PortfolioSeeder extends Seeder
         ];
 
         foreach ($socials as $social) {
-            SocialLink::updateOrCreate(
+            SocialLink::firstOrCreate(
                 ['name' => $social['name']],
                 $social
             );
         }
 
         // 1. Site Settings / Profile
-        SiteSetting::updateOrCreate(
+        SiteSetting::firstOrCreate(
             ['key' => 'profile'],
             [
                 'value' => [
@@ -88,7 +100,7 @@ class PortfolioSeeder extends Seeder
         );
 
         // Tech stack categories for the skills section
-        SiteSetting::updateOrCreate(
+        SiteSetting::firstOrCreate(
             ['key' => 'skills'],
             [
                 'value' => [
@@ -213,7 +225,7 @@ class PortfolioSeeder extends Seeder
         ];
 
         foreach ($projects as $item) {
-            Project::updateOrCreate(
+            Project::firstOrCreate(
                 ['title_tr' => $item['title_tr']],
                 $item
             );
@@ -294,7 +306,7 @@ class PortfolioSeeder extends Seeder
         ];
 
         foreach ($experiences as $item) {
-            Experience::updateOrCreate(
+            Experience::firstOrCreate(
                 [
                     'company' => $item['company'],
                     'role_tr' => $item['role_tr'],
@@ -360,14 +372,14 @@ class PortfolioSeeder extends Seeder
         ];
 
         foreach ($blogs as $item) {
-            $blog = Blog::updateOrCreate(
+            $blog = Blog::firstOrCreate(
                 ['slug' => $item['slug']],
                 $item
             );
 
             // Add sample comments for first blog
             // if ($item['slug'] === 'devops-102-ci-cd-surecleri-ve-otomasyon-rehberi') {
-            //     BlogComment::updateOrCreate(
+            //     BlogComment::firstOrCreate(
             //         [
             //             'blog_id' => $blog->id,
             //             'author_email' => 'can.demir@example.com',
@@ -380,7 +392,7 @@ class PortfolioSeeder extends Seeder
             //         ]
             //     );
 
-            //     BlogComment::updateOrCreate(
+            //     BlogComment::firstOrCreate(
             //         [
             //             'blog_id' => $blog->id,
             //             'author_email' => 'zeynep.kaya@example.com',

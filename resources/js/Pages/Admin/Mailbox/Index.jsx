@@ -1742,19 +1742,18 @@ export default function MailboxIndex({
                                 {/* Detail Body View */}
                                 <div className="p-5 flex-1 overflow-y-auto min-h-0 bg-site-bg/20">
                                     {selectedMsg.body_html && selectedMsg.body_html.replace(/<[^>]+>/g, '').trim().length > 0 ? (
-                                        emailThemeMode === 'light' ? (
-                                            <div className="bg-white text-slate-900 rounded-xl p-5 shadow-sm border border-slate-200 overflow-x-auto">
-                                                <div
-                                                    className="text-xs leading-relaxed prose max-w-none break-words"
-                                                    dangerouslySetInnerHTML={{ __html: selectedMsg.body_html }}
-                                                />
-                                            </div>
-                                        ) : (
-                                            <div
-                                                className="text-xs text-site-text leading-relaxed prose prose-invert max-w-none break-words mailbox-email-body"
-                                                dangerouslySetInnerHTML={{ __html: selectedMsg.body_html }}
-                                            />
-                                        )
+                                        <iframe
+                                            title="E-posta içeriği"
+                                            sandbox="allow-popups allow-popups-to-escape-sandbox"
+                                            referrerPolicy="no-referrer"
+                                            key={selectedMsg.id}
+                                            srcDoc={selectedMsg.body_html}
+                                            className={`w-full min-h-80 rounded-xl border ${
+                                                emailThemeMode === 'light'
+                                                    ? 'border-slate-200 bg-white'
+                                                    : 'border-site-border bg-site-bg'
+                                            }`}
+                                        />
                                     ) : (
                                         <div className="text-xs text-site-text leading-relaxed whitespace-pre-wrap font-sans break-words">
                                             {selectedMsg.body_text || '(Mesaj içeriği bulunmuyor)'}

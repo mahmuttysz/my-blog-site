@@ -71,19 +71,23 @@ class LogVisitorActivity
 
         $eventType = $isBot ? 'bot_scan' : ($statusCode >= 400 ? 'http_error' : 'page_view');
 
-        ActivityLog::create([
-            'user_id' => $request->user()?->id,
-            'ip_address' => ActivityLog::resolveClientIp($request),
-            'user_agent' => $ua ?: null,
-            'event_type' => $eventType,
-            'method' => $request->method(),
-            'url' => (string) $request->fullUrl(),
-            'referer' => (string) $request->header('referer') ?: null,
-            'details' => array_filter([
-                'path' => $request->path(),
-                'status_code' => $statusCode >= 400 ? $statusCode : null,
-            ], fn ($v) => $v !== null),
-            'is_bot' => $isBot,
-        ]);
+        try {
+            ActivityLog::create([
+                'user_id' => $request->user()?->id,
+                'ip_address' => ActivityLog::resolveClientIp($request),
+                'user_agent' => $ua ?: null,
+                'event_type' => $eventType,
+                'method' => $request->method(),
+                'url' => (string) $request->fullUrl(),
+                'referer' => (string) $request->header('referer') ?: null,
+                'details' => array_filter([
+                    'path' => $request->path(),
+                    'status_code' => $statusCode >= 400 ? $statusCode : null,
+                ], fn ($v) => $v !== null),
+                'is_bot' => $isBot,
+            ]);
+        } catch (\Throwable $e) {
+            report($e);
+        }
     }
 }

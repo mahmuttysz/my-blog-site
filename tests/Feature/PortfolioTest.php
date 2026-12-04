@@ -67,13 +67,13 @@ class PortfolioTest extends TestCase
         ]);
 
         // Assert Admin Notification Mail sent with Turkish content
-        Mail::assertSent(ContactNotificationMail::class, function ($mail) {
+        Mail::assertQueued(ContactNotificationMail::class, function ($mail) {
             return $mail->contact->email === 'ahmet@example.com' &&
                    $mail->lang === 'tr';
         });
 
         // Assert Auto-Reply Mail sent to visitor
-        Mail::assertSent(ContactAutoReplyMail::class, function ($mail) {
+        Mail::assertQueued(ContactAutoReplyMail::class, function ($mail) {
             return $mail->contact->email === 'ahmet@example.com' &&
                    $mail->lang === 'tr';
         });
@@ -110,12 +110,12 @@ class PortfolioTest extends TestCase
             'subject' => 'DevOps Architecture Consulting',
         ]);
 
-        Mail::assertSent(ContactNotificationMail::class, function ($mail) {
+        Mail::assertQueued(ContactNotificationMail::class, function ($mail) {
             return $mail->contact->email === 'john@example.com' &&
                    $mail->lang === 'en';
         });
 
-        Mail::assertSent(ContactAutoReplyMail::class, function ($mail) {
+        Mail::assertQueued(ContactAutoReplyMail::class, function ($mail) {
             return $mail->contact->email === 'john@example.com' &&
                    $mail->lang === 'en';
         });
@@ -390,5 +390,31 @@ class PortfolioTest extends TestCase
             ->where('blogs.total', 2)
             ->where('filters.tags', ['TagAlpha', 'TagBeta'])
         );
+    }
+
+    /**
+     * Unpublished articles stay unreachable for reading, comments, and likes.
+     */
+    public function test_unpublished_blog_rejects_public_interactions(): void
+    {
+        $blog = Blog::query()->firstOrFail();
+        $blog->update(['is_published' => false]);
+
+        $this->get('/blog/'.$blog->slug)->assertNotFound();
+
+        $this->postJson('/blog/'.$blog->slug.'/comment', [
+            'author_name' => 'Ali Veli',
+            'author_email' => 'ali@example.com',
+            'content' => 'Bu taslak yazıya yorum gitmemeli.',
+        ])->assertNotFound();
+
+        $this->postJson('/blog/'.$blog->slug.'/like')->assertNotFound();
+
+        $this->assertDatabaseMissing('blog_comments', [
+            'blog_id' => $blog->id,
+        ]);
+        $this->assertDatabaseMissing('blog_likes', [
+            'blog_id' => $blog->id,
+        ]);
     }
 }

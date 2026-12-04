@@ -62,6 +62,11 @@ class SocialLinkController extends Controller
         }
         unset($validated['icon_file']);
 
+        $validated['icon_value'] = SocialLink::sanitizeIconValue(
+            $validated['icon_type'] ?? null,
+            $validated['icon_value'] ?? null,
+        );
+
         SocialLink::create($validated);
 
         return redirect()->route('admin.socials.index')
@@ -93,6 +98,11 @@ class SocialLinkController extends Controller
             $validated['icon_type'] = 'image';
         }
         unset($validated['icon_file']);
+
+        $validated['icon_value'] = SocialLink::sanitizeIconValue(
+            $validated['icon_type'] ?? null,
+            $validated['icon_value'] ?? null,
+        );
 
         $social->update($validated);
 

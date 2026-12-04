@@ -80,6 +80,13 @@ class AuthController extends Controller
             'role' => $request->user()?->role,
         ]);
 
+        if (app()->isProduction() && $validated['password'] === 'password123') {
+            $request->user()?->forceFill(['must_change_password' => true])->save();
+
+            return redirect()->route('admin.profile.edit')
+                ->with('error', 'Yayın ortamında varsayılan yönetici şifresi kullanılamaz. Önce şifrenizi değiştirin.');
+        }
+
         return redirect()->route('admin.dashboard')
             ->with('success', 'Yönetici paneline başarıyla giriş yapıldı.');
     }
@@ -140,19 +147,13 @@ class AuthController extends Controller
             ]);
         }
 
-        if ($status === Password::RESET_LINK_SENT) {
-            return back()->with('success', 'Şifre sıfırlama bağlantısı e-posta adresinize gönderildi.');
-        }
-
         if ($status === Password::RESET_THROTTLED) {
             throw ValidationException::withMessages([
                 'email' => 'Çok fazla istek gönderdiniz. Lütfen bir dakika bekleyip tekrar deneyin.',
             ]);
         }
 
-        throw ValidationException::withMessages([
-            'email' => 'Bu e-posta adresine sahip bir kullanıcı bulunamadı.',
-        ]);
+        return back()->with('success', 'Eğer bu e-posta adresi kayıtlıysa, şifre sıfırlama bağlantısı gönderildi.');
     }
 
     /**
@@ -174,7 +175,7 @@ class AuthController extends Controller
         $request->validate([
             'token' => ['required', 'string'],
             'email' => ['required', 'email'],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'password' => ['required', 'string', 'min:12', 'confirmed', 'not_in:password123'],
         ]);
 
         $status = Password::reset(
@@ -182,6 +183,7 @@ class AuthController extends Controller
             function ($user, string $password): void {
                 $user->forceFill([
                     'password' => Hash::make($password),
+                    'must_change_password' => false,
                 ])->setRememberToken(Str::random(60));
 
                 $user->save();

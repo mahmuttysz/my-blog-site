@@ -112,6 +112,14 @@ export function getPresetSvg(presetKey, className = "w-5 h-5") {
     }
 }
 
+function sanitizeSvgMarkup(svg) {
+    return String(svg)
+        .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
+        .replace(/<foreignObject\b[^>]*>[\s\S]*?<\/foreignObject>/gi, '')
+        .replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+        .replace(/(?:href|xlink:href)\s*=\s*(["'])\s*javascript:[^"']*\1/gi, '');
+}
+
 export default function SocialIcon({
     name = '',
     iconType = 'preset',
@@ -123,7 +131,7 @@ export default function SocialIcon({
         return (
             <span
                 className={`inline-flex items-center justify-center shrink-0 [&>svg]:w-full [&>svg]:h-full [&>svg]:fill-current ${className}`}
-                dangerouslySetInnerHTML={{ __html: iconValue }}
+                dangerouslySetInnerHTML={{ __html: sanitizeSvgMarkup(iconValue) }}
                 aria-label={name}
             />
         );

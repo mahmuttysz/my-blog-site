@@ -32,4 +32,21 @@ class SocialLink extends Model
     {
         return $query->where('is_active', true);
     }
+
+    /**
+     * Strip active content from admin-supplied SVG markup before it is stored and rendered.
+     */
+    public static function sanitizeIconValue(?string $iconType, ?string $iconValue): ?string
+    {
+        if ($iconType !== 'svg' || $iconValue === null || $iconValue === '') {
+            return $iconValue;
+        }
+
+        $clean = preg_replace('#<script\b[^>]*>.*?</script>#is', '', $iconValue) ?? '';
+        $clean = preg_replace('#<foreignObject\b[^>]*>.*?</foreignObject>#is', '', $clean) ?? '';
+        $clean = preg_replace('#\s+on\w+\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)#i', '', $clean) ?? '';
+        $clean = preg_replace('#(?:href|xlink:href)\s*=\s*(["\'])\s*javascript:[^"\']*\1#i', '', $clean) ?? '';
+
+        return trim($clean);
+    }
 }

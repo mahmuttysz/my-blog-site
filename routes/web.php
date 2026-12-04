@@ -60,7 +60,7 @@ Route::middleware(['admin.noindex'])->group(function () use ($adminPrefix) {
 });
 
 // Protected Admin Panel Routes (Protected with auth and noindex header)
-Route::middleware(['auth', 'admin.noindex'])->prefix($adminPrefix)->name('admin.')->group(function () {
+Route::middleware(['auth', 'admin.noindex', 'password.changed'])->prefix($adminPrefix)->name('admin.')->group(function () {
     Route::get('/', fn () => redirect()->route('admin.dashboard'));
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 

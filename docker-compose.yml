@@ -11,10 +11,14 @@ services:
     working_dir: /var/www/html
     environment:
       APP_NAME: "${APP_NAME:-Mahmut Tüysüz Portfolio}"
-      APP_ENV: "${APP_ENV:-production}"
-      APP_KEY: "${APP_KEY:-base64:VNabII3RJcsW3WecEABMbl2k0l68menW5Q5agX1WKU4=}"
-      APP_DEBUG: "${APP_DEBUG:-false}"
+      APP_ENV: "${APP_ENV:-local}"
+      APP_KEY: "${APP_KEY:?APP_KEY is required}"
+      APP_DEBUG: "${APP_DEBUG:-true}"
       APP_URL: "${APP_URL:-http://localhost:8000}"
+      TURNSTILE_ENABLED: "${TURNSTILE_ENABLED:-false}"
+      TURNSTILE_SITE_KEY: "${TURNSTILE_SITE_KEY:-}"
+      TURNSTILE_SECRET_KEY: "${TURNSTILE_SECRET_KEY:-}"
+      ADMIN_PASSWORD: "${ADMIN_PASSWORD:-}"
       APP_TIMEZONE: Europe/Istanbul
       APP_LOCALE: tr
       APP_FALLBACK_LOCALE: tr
@@ -23,7 +27,7 @@ services:
       DB_PORT: 3306
       DB_DATABASE: "${DB_DATABASE:-portfolio_db}"
       DB_USERNAME: "${DB_USERNAME:-portfolio_user}"
-      DB_PASSWORD: "${DB_PASSWORD:-secret123}"
+      DB_PASSWORD: "${DB_PASSWORD:?DB_PASSWORD is required}"
       SESSION_DRIVER: database
       CACHE_STORE: database
       QUEUE_CONNECTION: database
@@ -69,10 +73,14 @@ services:
     command: ["php", "artisan", "schedule:work"]
     environment:
       APP_NAME: "${APP_NAME:-Mahmut Tüysüz Portfolio}"
-      APP_ENV: "${APP_ENV:-production}"
-      APP_KEY: "${APP_KEY:-base64:VNabII3RJcsW3WecEABMbl2k0l68menW5Q5agX1WKU4=}"
-      APP_DEBUG: "${APP_DEBUG:-false}"
+      APP_ENV: "${APP_ENV:-local}"
+      APP_KEY: "${APP_KEY:?APP_KEY is required}"
+      APP_DEBUG: "${APP_DEBUG:-true}"
       APP_URL: "${APP_URL:-http://localhost:8000}"
+      TURNSTILE_ENABLED: "${TURNSTILE_ENABLED:-false}"
+      TURNSTILE_SITE_KEY: "${TURNSTILE_SITE_KEY:-}"
+      TURNSTILE_SECRET_KEY: "${TURNSTILE_SECRET_KEY:-}"
+      ADMIN_PASSWORD: "${ADMIN_PASSWORD:-}"
       APP_TIMEZONE: Europe/Istanbul
       APP_LOCALE: tr
       APP_FALLBACK_LOCALE: tr
@@ -81,7 +89,47 @@ services:
       DB_PORT: 3306
       DB_DATABASE: "${DB_DATABASE:-portfolio_db}"
       DB_USERNAME: "${DB_USERNAME:-portfolio_user}"
-      DB_PASSWORD: "${DB_PASSWORD:-secret123}"
+      DB_PASSWORD: "${DB_PASSWORD:?DB_PASSWORD is required}"
+      RUN_MIGRATIONS: "false"
+      SEED_DATABASE: "false"
+    volumes:
+      - .:/var/www/html:Z
+      - /var/www/html/vendor
+      - /var/www/html/public/build
+    networks:
+      - portfolio_net
+    depends_on:
+      db:
+        condition: service_healthy
+
+  queue:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: portfolio_queue
+    restart: unless-stopped
+    working_dir: /var/www/html
+    command: ["php", "artisan", "queue:work", "--sleep=1", "--tries=3", "--timeout=60"]
+    environment:
+      APP_NAME: "${APP_NAME:-Mahmut Tüysüz Portfolio}"
+      APP_ENV: "${APP_ENV:-local}"
+      APP_KEY: "${APP_KEY:?APP_KEY is required}"
+      APP_DEBUG: "${APP_DEBUG:-true}"
+      APP_URL: "${APP_URL:-http://localhost:8000}"
+      TURNSTILE_ENABLED: "${TURNSTILE_ENABLED:-false}"
+      TURNSTILE_SITE_KEY: "${TURNSTILE_SITE_KEY:-}"
+      TURNSTILE_SECRET_KEY: "${TURNSTILE_SECRET_KEY:-}"
+      ADMIN_PASSWORD: "${ADMIN_PASSWORD:-}"
+      APP_TIMEZONE: Europe/Istanbul
+      APP_LOCALE: tr
+      APP_FALLBACK_LOCALE: tr
+      DB_CONNECTION: mariadb
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_DATABASE: "${DB_DATABASE:-portfolio_db}"
+      DB_USERNAME: "${DB_USERNAME:-portfolio_user}"
+      DB_PASSWORD: "${DB_PASSWORD:?DB_PASSWORD is required}"
+      QUEUE_CONNECTION: database
       RUN_MIGRATIONS: "false"
       SEED_DATABASE: "false"
     volumes:
@@ -102,14 +150,14 @@ services:
     container_name: portfolio_db
     restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD: "${DB_ROOT_PASSWORD:-rootsecret123}"
+      MYSQL_ROOT_PASSWORD: "${DB_ROOT_PASSWORD:?DB_ROOT_PASSWORD is required}"
       MYSQL_DATABASE: "${DB_DATABASE:-portfolio_db}"
       MYSQL_USER: "${DB_USERNAME:-portfolio_user}"
-      MYSQL_PASSWORD: "${DB_PASSWORD:-secret123}"
+      MYSQL_PASSWORD: "${DB_PASSWORD:?DB_PASSWORD is required}"
     volumes:
       - db_data:/var/lib/mysql
     ports:
-      - "${DB_FORWARD_PORT:-3307}:3306"
+      - "127.0.0.1:${DB_FORWARD_PORT:-3307}:3306"
     networks:
       - portfolio_net
     healthcheck:

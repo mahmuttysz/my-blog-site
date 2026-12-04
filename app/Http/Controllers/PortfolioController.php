@@ -101,54 +101,9 @@ class PortfolioController extends Controller
             ->unique()
             ->values();
 
-        $search = trim((string) $request->query('search', ''));
-        $rawTags = $request->query('tags', $request->query('tag', []));
-        if (is_string($rawTags)) {
-            $rawTags = explode(',', $rawTags);
-        }
-        $selectedTags = collect(is_array($rawTags) ? $rawTags : [])
-            ->map(fn ($t) => trim((string) $t))
-            ->filter()
-            ->unique()
-            ->values()
-            ->all();
-
-        $query = Blog::where('is_published', true)->chronological();
-
-        if ($search !== '') {
-            $query->where(function ($q) use ($search) {
-                $q->where('title_tr', 'like', "%{$search}%")
-                    ->orWhere('title_en', 'like', "%{$search}%")
-                    ->orWhere('summary_tr', 'like', "%{$search}%")
-                    ->orWhere('summary_en', 'like', "%{$search}%");
-            });
-        }
-
-        if (! empty($selectedTags)) {
-            $query->where(function ($q) use ($selectedTags) {
-                foreach ($selectedTags as $selectedTag) {
-                    $q->orWhereJsonContains('tags', $selectedTag);
-                }
-            });
-        }
-
-        $blogs = $query->paginate(4)->withQueryString();
-
-        $allTags = Blog::where('is_published', true)
-            ->pluck('tags')
-            ->flatten()
-            ->filter()
-            ->unique()
-            ->values();
-
         return Inertia::render('Blogs', [
             'profile' => $profile,
             'blogs' => $blogs,
-            'allTags' => $allTags,
-            'filters' => [
-                'search' => $search,
-                'tags' => $selectedTags,
-            ],
             'allTags' => $allTags,
             'filters' => [
                 'search' => $search,
@@ -238,14 +193,14 @@ class PortfolioController extends Controller
                 $notifyEmail = MailAccount::defaultNotify()?->email;
                 if (! empty($notifyEmail)) {
                     Mail::to($notifyEmail)->send(
-                        new ContactNotificationMail($contact, $lang)
+                        (new ContactNotificationMail($contact, $lang))->afterCommit()
                     );
                 }
 
                 // 2. Client / Visitor Auto-Reply Confirmation
                 if (! empty($contact->email)) {
                     Mail::to($contact->email)->send(
-                        new ContactAutoReplyMail($contact, $lang)
+                        (new ContactAutoReplyMail($contact, $lang))->afterCommit()
                     );
                 }
             }
@@ -317,10 +272,13 @@ class PortfolioController extends Controller
      */
     public function storeComment(Request $request, string $slug, BotProtectionService $botService): RedirectResponse|JsonResponse
     {
-        $blog = Blog::where(function ($q) use ($slug) {
-            $q->where('slug', $slug)
-                ->orWhere('slug_en', $slug);
-        })->firstOrFail();
+        $blog = Blog::query()
+            ->where('is_published', true)
+            ->where(function ($q) use ($slug) {
+                $q->where('slug', $slug)
+                    ->orWhere('slug_en', $slug);
+            })
+            ->firstOrFail();
 
         $botError = $botService->validate($request, 'comment');
         if ($botError) {
@@ -369,10 +327,13 @@ class PortfolioController extends Controller
      */
     public function toggleLike(Request $request, string $slug): JsonResponse|RedirectResponse
     {
-        $blog = Blog::where(function ($q) use ($slug) {
-            $q->where('slug', $slug)
-                ->orWhere('slug_en', $slug);
-        })->firstOrFail();
+        $blog = Blog::query()
+            ->where('is_published', true)
+            ->where(function ($q) use ($slug) {
+                $q->where('slug', $slug)
+                    ->orWhere('slug_en', $slug);
+            })
+            ->firstOrFail();
         $ip = (string) ($request->ip() ?: '127.0.0.1');
 
         $isLiked = false;

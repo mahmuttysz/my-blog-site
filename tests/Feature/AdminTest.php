@@ -15,6 +15,7 @@ use App\Models\SiteSetting;
 use App\Models\SocialLink;
 use App\Models\User;
 use App\Notifications\AdminResetPasswordNotification;
+use App\Providers\AppServiceProvider;
 use Database\Seeders\PortfolioSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
@@ -1302,5 +1303,111 @@ class AdminTest extends TestCase
             'turnstile_token' => 'test-token',
         ])->assertRedirect('/admin/dashboard');
         $this->assertAuthenticatedAs($this->admin);
+    }
+
+    /**
+     * Reseeding must not roll back a changed admin password or edited content.
+     */
+    public function test_reseeding_does_not_overwrite_admin_password_or_content(): void
+    {
+        $this->admin->update([
+            'password' => Hash::make('rotated-password'),
+        ]);
+
+        $project = Project::query()->firstOrFail();
+        $project->update(['description_tr' => 'Panelden değiştirilen açıklama']);
+
+        $this->seed(PortfolioSeeder::class);
+
+        $this->assertTrue(Hash::check('rotated-password', $this->admin->fresh()->password));
+        $this->assertSame('Panelden değiştirilen açıklama', $project->fresh()->description_tr);
+    }
+
+    /**
+     * Password reset does not reveal whether an email address exists.
+     */
+    public function test_unknown_password_reset_email_returns_the_same_success_message(): void
+    {
+        Notification::fake();
+
+        $response = $this->post('/admin/forgot-password', [
+            'email' => 'nobody@example.com',
+        ]);
+
+        $response->assertSessionHas('success');
+        $response->assertSessionDoesntHaveErrors();
+        Notification::assertNothingSent();
+    }
+
+    /**
+     * Custom SVG icons cannot store script or event-handler markup.
+     */
+    public function test_social_svg_icon_strips_active_content(): void
+    {
+        $response = $this->actingAs($this->admin)->post('/admin/socials', [
+            'name' => 'Unsafe SVG',
+            'url' => 'https://example.com/unsafe',
+            'icon_type' => 'svg',
+            'icon_value' => '<svg onload="alert(1)"><script>alert(1)</script><path d="M0 0"/></svg>',
+            'is_active' => true,
+            'sort_order' => 9,
+        ]);
+
+        $response->assertRedirect('/admin/socials');
+
+        $stored = SocialLink::query()->where('name', 'Unsafe SVG')->firstOrFail();
+        $this->assertStringNotContainsString('<script', $stored->icon_value);
+        $this->assertStringNotContainsString('onload', $stored->icon_value);
+        $this->assertStringContainsString('<path', $stored->icon_value);
+    }
+
+    public function test_production_configuration_rejects_missing_security_settings(): void
+    {
+        $validKey = 'base64:'.base64_encode(random_bytes(32));
+
+        $this->assertNull(AppServiceProvider::productionConfigurationError(
+            $validKey,
+            'https://mahmuttuysuz.net',
+            true,
+            'turnstile-secret',
+        ));
+
+        $this->assertNotNull(AppServiceProvider::productionConfigurationError(
+            AppServiceProvider::LEAKED_APP_KEY,
+            'https://mahmuttuysuz.net',
+            true,
+            'turnstile-secret',
+        ));
+
+        $this->assertNotNull(AppServiceProvider::productionConfigurationError(
+            $validKey,
+            'http://localhost',
+            true,
+            'turnstile-secret',
+        ));
+
+        $this->assertNotNull(AppServiceProvider::productionConfigurationError(
+            $validKey,
+            'https://mahmuttuysuz.net',
+            false,
+            '',
+        ));
+    }
+
+    public function test_production_login_with_the_default_password_requires_a_change(): void
+    {
+        $this->app->instance('env', 'production');
+
+        $response = $this->withHeader('Sec-Fetch-Site', 'same-origin')->post('/admin/login', [
+            'email' => 'admin@mahmuttuysuz.net',
+            'password' => 'password123',
+        ]);
+
+        $response->assertRedirect(route('admin.profile.edit'));
+        $this->assertTrue($this->admin->fresh()->must_change_password);
+
+        $this->actingAs($this->admin->fresh())
+            ->get('/admin/dashboard')
+            ->assertRedirect(route('admin.profile.edit'));
     }
 }

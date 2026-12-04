@@ -33,6 +33,7 @@
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
         <env name="ADMIN_PREFIX" value="admin"/>
+        <env name="ADMIN_PASSWORD" value=""/>
         <env name="TURNSTILE_ENABLED" value="false"/>
     </php>
 </phpunit>
