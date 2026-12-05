@@ -67,7 +67,7 @@ COPY --from=frontend /app/public/build ./public/build
 RUN cp -a ./public /opt/public-dist
 
 # Install Composer production dependencies
-RUN composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
+RUN APP_ENV=local composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
 
 # Set proper permissions for web server
 RUN chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache \
