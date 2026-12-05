@@ -27,7 +27,7 @@ class AppServiceProvider extends ServiceProvider
         Carbon::setLocale('tr');
         date_default_timezone_set(config('app.timezone', 'Europe/Istanbul'));
 
-        if ($this->app->isProduction()) {
+        if ($this->app->environment('production')) {
             $error = self::productionConfigurationError(
                 config('app.key'),
                 config('app.url'),
