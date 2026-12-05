@@ -16,6 +16,7 @@ use App\Models\SocialLink;
 use App\Models\User;
 use App\Notifications\AdminResetPasswordNotification;
 use App\Providers\AppServiceProvider;
+use Database\Seeders\MailAccountSeeder;
 use Database\Seeders\PortfolioSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
@@ -1474,6 +1475,45 @@ class AdminTest extends TestCase
             false,
             '',
         ));
+    }
+
+    public function test_docker_env_template_does_not_publish_secrets(): void
+    {
+        $contents = (string) file_get_contents(base_path('.env.docker'));
+
+        $this->assertMatchesRegularExpression('/^APP_ENV=local$/m', $contents);
+        $this->assertMatchesRegularExpression('/^APP_KEY=$/m', $contents);
+        $this->assertMatchesRegularExpression('/^DB_PASSWORD=$/m', $contents);
+        $this->assertMatchesRegularExpression('/^DB_ROOT_PASSWORD=$/m', $contents);
+        $this->assertDoesNotMatchRegularExpression('/^APP_KEY=base64:/m', $contents);
+        $this->assertStringNotContainsString(AppServiceProvider::LEAKED_APP_KEY, $contents);
+        $this->assertStringNotContainsString('secret123', $contents);
+    }
+
+    public function test_seeded_mail_accounts_omit_password_when_mail_password_is_empty(): void
+    {
+        config(['mail.mailers.smtp.password' => null]);
+        MailAccount::query()->delete();
+
+        $this->seed(MailAccountSeeder::class);
+
+        $info = MailAccount::query()->where('email', 'info@mahmuttuysuz.net')->firstOrFail();
+        $admin = MailAccount::query()->where('email', 'admin@mahmuttuysuz.net')->firstOrFail();
+
+        $this->assertNull($info->password);
+        $this->assertNull($admin->password);
+    }
+
+    public function test_seeded_mail_accounts_store_configured_mail_password(): void
+    {
+        config(['mail.mailers.smtp.password' => 'mailbox-secret-value']);
+        MailAccount::query()->delete();
+
+        $this->seed(MailAccountSeeder::class);
+
+        $info = MailAccount::query()->where('email', 'info@mahmuttuysuz.net')->firstOrFail();
+
+        $this->assertSame('mailbox-secret-value', $info->password);
     }
 
     public function test_production_login_with_the_default_password_requires_a_change(): void

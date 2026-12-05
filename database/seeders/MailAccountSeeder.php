@@ -12,7 +12,10 @@ class MailAccountSeeder extends Seeder
      */
     public function run(): void
     {
-        $savedPassword = env('MAIL_PASSWORD', 'pwd123');
+        $configuredPassword = config('mail.mailers.smtp.password');
+        $savedPassword = is_string($configuredPassword) && $configuredPassword !== ''
+            ? $configuredPassword
+            : null;
 
         // 1. info@mahmuttuysuz.net (Default sender)
         MailAccount::firstOrCreate(

@@ -1,115 +1,129 @@
-# Mahmut Tüysüz - Portfolio & Web Admin Panel
+# Mahmut Tüysüz — Portfolyo ve Yönetim Paneli
 
-Modern, dinamik ve çift dilli (TR / EN) kişisel portfolyo ve tam yetkili yönetim web uygulaması. **PHP Laravel 13**, **Inertia.js**, **React 19**, **Tailwind CSS v4** ve **MariaDB** kullanılarak geliştirilmiştir.
+Çift dilli (TR / EN) kişisel portfolyo, blog ve yönetim paneli. Ziyaretçi sitesi profil, yetenekler, projeler, deneyim, blog ve iletişim formunu sunar. Panel içerikleri, yorumları, postayı ve yapay zeka ile yazı üretimini yönetir.
 
----
+## Teknoloji
 
-## 🚀 Teknolojik Mimari
+| Katman | Seçim |
+| --- | --- |
+| Backend | PHP 8.4+ (Docker imajı PHP 8.6), Laravel 13 |
+| Arayüz | React 19, Inertia.js 3, Vite, Tailwind CSS 4, Lucide |
+| Veritabanı | Docker’da MariaDB 11.4; yerel `.env.example` SQLite |
+| Kimlik | Oturum tabanlı giriş, rol middleware, şifre sıfırlama |
+| Kuyruk | İletişim postaları kuyrukta gider. Docker `queue` işçisi `database` sürücüsünü kullanır |
 
-- **Backend:** PHP 8.6+, Laravel 13
-- **Frontend:** React 19, Inertia.js, Vite, Tailwind CSS v4, Lucide Icons
-- **Veritabanı:** MariaDB 11.8+ (Eloquent ORM, Migrations, Seeders)
-- **Kimlik Doğrulama:** Laravel Session Auth + Inertia Form Handling
-- **Tasarım:** Mahmuttuysuz.net koyu developer teması (`#0b0f19` zemin, `#131c2e` kartlar, `#38bdf8` cyan vurgular, glowing timeline ve code fontları)
+Yerel tema koyu geliştirici paletidir: zemin, kart ve cyan vurgu. Ziyaretçi ve panel ayrı PWA manifest ve service worker kullanır.
 
----
+## Ziyaretçi sitesi
 
-## 🔐 Web Admin Paneli & Özellikleri
+- **Ana sayfa (`/`):** hero, hakkımda, yetenekler, projeler, deneyim zaman çizelgesi, son 4 yazı ve iletişim formu. Dil ana sayfada TR / EN olarak değişir.
+- **Blog (`/blog`):** yayınlanmış yazılar, arama, etiket filtresi ve sayfalama. Yazı detayı (`/blog/{slug}`) Türkçe veya İngilizce slug ile açılır.
+- **Yorum ve beğeni:** yorum onay bekler. Beğeni aynı ziyaretçinin tekrar sayılmaması için IP ile eşlenir. Her iki işlem de hız sınırına tabidir.
+- **İletişim (`POST /contact`):** mesaj panelde saklanır. Posta yapılandırılmışsa bildirim ve otomatik alındı kuyruğa yazılır. Honeypot, çok hızlı gönderim ve isteğe bağlı Cloudflare Turnstile botları keser.
+- **Gizlilik:** `/gizlilik` ve `/privacy`. Metin panelden kapatılırsa her iki adres de gizlenir ve site haritasından düşer.
+- **SEO:** `robots.txt`, `sitemap.xml`, Open Graph ve dil alternatifleri. Yönetim yolları `noindex` başlığı taşır.
+- **JSON:** `GET /api/portfolio` profil verisini döner. İletişim, yorum ve beğeni için aynı kuralları uygulayan `/api/...` uçları vardır.
 
-Yönetim paneli **`/admin/login`** adresi üzerinden erişilebilir ve güvenli kimlik doğrulaması (`auth` middleware) ile korunmaktadır.
+## Yönetim paneli
 
-### İlk kurulum yönetici bilgileri
-Seeder yöneticiyi yalnızca ilk oluşturmada ekler. Aynı kayıt tekrar çalışsa da mevcut şifreyi ve düzenlenmiş içerikleri geri yazmaz.
+Giriş adresi `ADMIN_PREFIX` ile değişir. Varsayılan önek `admin`, yani `/admin/login`.
 
-- **Giriş URL'i:** `/admin/login`
+Üç rol vardır:
+
+| Rol | Erişim |
+| --- | --- |
+| `editor` | Genel bakış, blog, kendi profili |
+| `admin` | Editörün yetkileri, projeler, deneyimler, sosyal hesaplar, yorum onayı, iletişim mesajları, sistem logları, site ayarları |
+| `superadmin` | Yöneticinin yetkileri, AI sağlayıcıları, e-posta sunucusu, gelen kutusu, kullanıcılar |
+
+İlk süper yönetici seeder’da yalnızca kayıt yokken oluşur. Aynı seeder tekrar çalışsa mevcut şifreyi ve düzenlenmiş içerikleri geri yazmaz.
+
 - **E-posta:** `admin@mahmuttuysuz.net`
-- **Yerel test şifresi:** `password123` (yalnızca `APP_ENV` üretim değilken ve `ADMIN_PASSWORD` boşken)
+- **Yerel parola:** `ADMIN_PASSWORD` boşsa ve ortam üretim değilse `password123`
 
-Üretim `password123` ile açılmaz. `ADMIN_PASSWORD` en az 12 karakter olmalıdır. Eski kurulumda bu şifre kaldıysa panel yalnızca şifre değiştirme ekranına izin verir. Üretim ayrıca `https://` bir `APP_URL`, benzersiz `APP_KEY`, veritabanı şifreleri ve açık Turnstile anahtarları ister. İletişim postaları kuyruk işçisinde gider.
+Üretimde `ADMIN_PASSWORD` en az 12 karakter olmalıdır ve `password123` kabul edilmez. Eski kurulumda bu parola kaldıysa panel yalnızca parola değiştirmeye izin verir. Üretim ayrıca `https://` bir `APP_URL`, benzersiz `APP_KEY`, veritabanı parolaları ve Turnstile açıksa gerçek site anahtarları ister.
 
-### Yönetim Modülleri:
-1. **Genel Bakış (Dashboard - `/admin/dashboard`):**
-   - Toplam proje, deneyim, blog ve mesaj istatistikleri
-   - Okunmamış mesaj bildirim rozetleri
-   - Son gelen mesajlar ve son eklenen projeler
-2. **Proje Yönetimi (`/admin/projects`):**
-   - Proje listesi, arama motoru ve kategori gösterimi
-   - Yeni proje ekleme ve var olanları düzenleme (TR/EN başlık, açıklama, GitHub/canlı linkler, etiketler, sıra)
-   - Tek tıkla silme işlemi
-3. **Deneyim Yönetimi (`/admin/experiences`):**
-   - Kariyer zaman çizelgesi kayıtları yönetimi
-   - Şirket adı, TR/EN rol, çalışma dönemi, sorumluluklar ve teknoloji yığını yönetimi
-4. **Blog & Makale Yönetimi (`/admin/blogs`):**
-   - Teknik makale, rehber ve yazıların CRUD işlemleri
-   - Otomatik SEO slug oluşturma, okuma süresi, yayın tarihi ve etiketler
-5. **Gelen Mesajlar (`/admin/contacts`):**
-   - İletişim formu üzerinden gelen başvuruların listesi
-   - Tüm / Okunmamış / Okunmuş filtreleri
-   - Mesaj detay görüntüleme modalı ve doğrudan e-posta yanıtlama kısayolu
-   - Okundu/Okunmadı durumu değiştirme ve silme
-6. **Site & Profil Ayarları (`/admin/settings`):**
-   - İsim, unvanlar, hero spotları, biyografi metinleri
-   - İletişim bilgileri (E-posta, WhatsApp, GitHub, LinkedIn, Şehir)
-   - Deneyim istatistik sayaçları
+### Modüller
 
----
+1. **Genel bakış** — proje, deneyim, blog ve mesaj sayıları; okunmamış iletişim ve posta rozetleri.
+2. **Projeler** — TR / EN metin, bağlantılar, etiketler, sıra, yumuşak silme.
+3. **Deneyimler** — şirket, rol, dönem, sorumluluklar ve teknoloji yığını.
+4. **Blog** — taslak ve yayın, SEO slug, okuma süresi, kapak görseli, yumuşak silme. Sihirbaz konu, çift dilli yazı ve kapak üretir.
+5. **Sosyal medya** — sıra, görünürlük, yumuşak silme. Özel SVG’deki aktif içerik ayıklanır.
+6. **Yorumlar** — onay, red ve silme.
+7. **İletişim mesajları** — okundu durumu ve silme.
+8. **Gelen kutusu** — IMAP eşitleme, klasörler, gönderme, yıldız, taşıma, ek indirme ve önizleme. `mailbox:sync` on dakikada bir çalışır.
+9. **Sistem logları** — ziyaretçi ve güvenlik kayıtları. `logs:prune` her gün 03:30’da 60 günden eski kayıtları siler.
+10. **AI ayarları** — OpenAI uyumlu, Anthropic ve Cloudflare sağlayıcıları; modeller, bakiye biçimleri ve kalan kullanım. Anahtarlar şifreli saklanır ve arayüze düz metin olarak dönmez. Metin üretimi OpenAI uyumlu veya Anthropic, kapak üretimi OpenAI uyumlu veya Cloudflare sürücüsü ister.
+11. **E-posta sunucusu** — SMTP ayarı, deneme postası ve hesaplar.
+12. **Kullanıcılar** — alt kullanıcı oluşturma ve rol atama.
+13. **Site ve profil** — isim, unvan, biyografi, iletişim, istatistik sayaçları, yetenekler, favicon, banner ve gizlilik metni.
+14. **Profil** — her rol kendi adını ve parolasını günceller. Unutulan parola `/admin/forgot-password` üzerinden sıfırlanır.
 
-## 🛠️ Kurulum ve Çalıştırma
+Zamanlanmış komutlar Docker’daki `scheduler` konteynerinde `php artisan schedule:work` ile çalışır.
 
-### 1. Gereksinimler
-- PHP 8.6+ (PDO MariaDB / MySQL uzantıları aktif)
-- Composer 2.x
-- MariaDB / MySQL
-- Node.js 26+ & npm
+## Kurulum
 
-### 2. Veritabanı Yapılandırması
-`.env` dosyanızdaki veritabanı ayarlarını kontrol edin:
+### Gereksinimler
 
-```env
-DB_CONNECTION=mariadb
-DB_HOST=127.0.0.1
-DB_PORT=3306
-DB_DATABASE=portfolio_db
-DB_USERNAME=root
-DB_PASSWORD=
-```
+- PHP 8.4 veya üzeri, `pdo_sqlite` veya `pdo_mysql`
+- Composer 2
+- Node.js ve npm (Docker derlemesi Node 26 kullanır)
+- Docker yolu için Docker Compose
 
-### 3. Migrasyonlar ve Veritabanı Doldurma
-```bash
-php artisan migrate:fresh --seed
-```
+### Yerel (SQLite)
 
-### 4. Bağımlılıkların Kurulması ve Derleme
 ```bash
 composer install
+cp .env.example .env
+php artisan key:generate
+php artisan migrate --seed
 npm install
 npm run build
-```
-
-### 5. Sunucuyu Başlatma
-```bash
-# Laravel ve Vite birlikte:
 composer run dev
-
-# Veya ayrı terminallerde:
-php artisan serve
-npm run dev
 ```
 
-Uygulamaya **`http://localhost:8000`** adresinden, yönetim paneline ise **`http://localhost:8000/admin/login`** adresinden erişebilirsiniz.
+`composer run dev` uygulamayı ve Vite’ı birlikte açar. Ayrı terminallerde `php artisan serve` ve `npm run dev` de yeterlidir.
 
----
+Site: `http://localhost:8000`  
+Panel: `http://localhost:8000/admin/login`
 
-## 🧪 Test Kapsamı
+`.env.example` kuyruğu `sync` bırakır; iletişim postası istek içinde gönderilir ve varsayılan posta sürücüsü `log` olduğu için ileti `storage/logs` altına düşer.
 
-Tüm portfolyo ve admin paneli özelliklerini kapsayan 16 feature & unit testi hazırlanmıştır:
+### Docker (MariaDB)
+
+Kökte `.env` içinde en az `APP_KEY`, `DB_PASSWORD` ve `DB_ROOT_PASSWORD` tanımlı olmalıdır. `APP_KEY` için `php artisan key:generate --show` çıktısını kullanın.
+
+```bash
+docker compose up -d --build
+```
+
+`app` konteyneri migrasyonu çalıştırır ve `SEED_DATABASE` açıksa veriyi doldurur. Nginx varsayılan olarak `8000` portunu yayınlar. MariaDB yalnızca `127.0.0.1:3307` üzerinden dışarı açılır.
+
+İletişim postalarının gitmesi için `queue` konteyneri ayaktadır. Posta kutusu eşitlemesi ve log temizliği `scheduler` konteynerindedir.
+
+Üretim dosyası `docker-compose.prod.yml` aynı servis ayrımını kullanır.
+
+### Sık kullanılan ortam değişkenleri
+
+```env
+APP_URL=http://localhost:8000
+ADMIN_PREFIX=admin
+ADMIN_PASSWORD=
+
+DB_CONNECTION=sqlite
+
+TURNSTILE_ENABLED=false
+TURNSTILE_SITE_KEY=
+TURNSTILE_SECRET_KEY=
+```
+
+MariaDB kullanırken `DB_CONNECTION=mariadb` ve `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` doldurulur. Docker Compose bunları kendisi `db` servisine bağlar.
+
+## Test
 
 ```bash
 php artisan test
 ```
 
-Test çıktısı:
-```
-Tests:    16 passed (99 assertions)
-Duration: ~1.2s
-```
+Kapsam `tests/Feature` altındadır: portfolyo ve iletişim, panel CRUD ve roller, SEO ile dinamik yönetici öneki, AI sağlayıcı ayarları ve blog üretim sihirbazı. Üretim yapılandırmasının zayıf parola ve eksik anahtarları reddettiği ayrı senaryolarla doğrulanır.
