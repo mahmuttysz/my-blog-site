@@ -7,10 +7,12 @@ use App\Models\BlogComment;
 use App\Models\Contact;
 use App\Models\MailboxMessage;
 use App\Models\SiteSetting;
+use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Inertia\Inertia;
 use Inertia\Middleware;
-use Throwable;
+use Symfony\Component\HttpFoundation\Response;
 
 class HandleInertiaRequests extends Middleware
 {
@@ -34,6 +36,16 @@ class HandleInertiaRequests extends Middleware
     }
 
     /**
+     * Drop shared props from the previous request before resolving this one.
+     */
+    public function handle(Request $request, Closure $next): Response
+    {
+        Inertia::flushShared();
+
+        return parent::handle($request, $next);
+    }
+
+    /**
      * Define the props that are shared by default.
      *
      * @see https://inertiajs.com/shared-data
@@ -44,7 +56,7 @@ class HandleInertiaRequests extends Middleware
     {
         $user = $request->user();
         $adminPrefix = trim((string) config('app.admin_prefix', 'admin'), '/');
-        $isAdminRequest = $request->is($adminPrefix) || $request->is($adminPrefix.'/*');
+        $isAdminRequest = PreventSearchEngineIndexing::isAdminPath($request);
 
         return [
             ...parent::share($request),
@@ -61,7 +73,7 @@ class HandleInertiaRequests extends Middleware
                 'enabled' => (bool) config('services.turnstile.enabled', false),
                 'site_key' => (string) config('services.turnstile.site_key'),
             ],
-            'adminPrefix' => $isAdminRequest ? $adminPrefix : null,
+            ...($isAdminRequest ? ['adminPrefix' => $adminPrefix] : []),
             'privacyActive' => fn () => SiteSetting::privacyContent()['active'],
             'dbHealth' => function () {
                 $driver = DB::connection()->getDriverName();
@@ -78,8 +90,9 @@ class HandleInertiaRequests extends Middleware
                     DB::connection()->getPdo();
                     DB::select('SELECT 1');
                     $connected = true;
-                } catch (Throwable) {
+                } catch (\Throwable $e) {
                     $connected = false;
+                    \Log::error('Database connection error: '.$e->getMessage());
                 }
 
                 return [

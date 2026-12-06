@@ -24,7 +24,7 @@ class SeoAndDynamicAdminTest extends TestCase
     }
 
     /**
-     * Test robots.txt dynamically serves correct disallow directives and sitemap URL.
+     * Test robots.txt serves public crawl rules without disclosing the admin prefix.
      */
     public function test_dynamic_robots_txt_serves_valid_rules(): void
     {
@@ -33,8 +33,10 @@ class SeoAndDynamicAdminTest extends TestCase
         $response->assertStatus(200);
         $response->assertHeader('Content-Type', 'text/plain; charset=utf-8');
 
-        $adminPrefix = config('app.admin_prefix', 'admin');
-        $response->assertSee("Disallow: /{$adminPrefix}/");
+        $adminPrefix = trim((string) config('app.admin_prefix', 'admin'), '/');
+        $response->assertDontSee($adminPrefix, false);
+        $response->assertDontSee('Disallow: /'.$adminPrefix, false);
+        $response->assertSee('Disallow: /api/');
         $response->assertSee('Allow: /blog/');
         $response->assertSee('Sitemap:');
         $response->assertSee('/sitemap.xml');
@@ -105,16 +107,42 @@ class SeoAndDynamicAdminTest extends TestCase
     }
 
     /**
-     * Test admin panel prefix is dynamic and customizable via configuration.
+     * Public crawl targets omit the admin prefix. A miss under that prefix stays noindex.
      */
-    public function test_admin_panel_prefix_can_be_customized(): void
+    public function test_public_pages_hide_admin_prefix_and_unknown_admin_urls_stay_unindexed(): void
+    {
+        $adminPrefix = trim((string) config('app.admin_prefix', 'admin'), '/');
+
+        $home = $this->get('/');
+        $home->assertOk();
+        $home->assertDontSee('adminPrefix', false);
+        $home->assertDontSee('/'.$adminPrefix, false);
+        $home->assertHeaderMissing('X-Robots-Tag');
+
+        $blog = $this->get('/blog');
+        $blog->assertOk();
+        $blog->assertDontSee('adminPrefix', false);
+        $blog->assertSee('name="robots" content="index, follow', false);
+
+        $sitemap = $this->get('/sitemap.xml');
+        $sitemap->assertOk();
+        $sitemap->assertDontSee($adminPrefix, false);
+
+        $missing = $this->get('/'.$adminPrefix.'/does-not-exist');
+        $missing->assertNotFound();
+        $missing->assertHeader('X-Robots-Tag', 'noindex, nofollow, noarchive, nosnippet');
+    }
+
+    /**
+     * A changed admin prefix must stay out of robots.txt as well.
+     */
+    public function test_robots_txt_hides_a_custom_admin_prefix(): void
     {
         config(['app.admin_prefix' => 'guvenli-yonetim']);
 
-        // Re-read robots.txt with new config
         $robotsResponse = $this->get('/robots.txt');
         $robotsResponse->assertStatus(200);
-        $robotsResponse->assertSee('Disallow: /guvenli-yonetim/');
+        $robotsResponse->assertDontSee('guvenli-yonetim', false);
     }
 
     /**
@@ -192,7 +220,8 @@ class SeoAndDynamicAdminTest extends TestCase
         $homeResponse->assertSee('content="/sw.js"', false);
         $homeResponse->assertDontSee("/{$adminPrefix}/manifest.json", false);
         $homeResponse->assertDontSee("/{$adminPrefix}/sw.js", false);
-        $homeResponse->assertDontSee('"adminPrefix":"'.$adminPrefix.'"', false);
+        $homeResponse->assertDontSee('adminPrefix', false);
+        $homeResponse->assertDontSee('/'.$adminPrefix, false);
     }
 
     /**

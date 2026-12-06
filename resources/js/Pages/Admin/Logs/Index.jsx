@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Head, router, usePage } from '@inertiajs/react';
+import React, { Fragment, useState } from 'react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import AdminLayout from '../../../Layouts/AdminLayout';
 import ConfirmModal from '../../../Components/ConfirmModal';
 import {
@@ -13,13 +13,10 @@ import {
     MessageSquare,
     Heart,
     Bot,
-    Filter,
     ChevronLeft,
     ChevronRight,
     X,
     Info,
-    Calendar,
-    Laptop,
     ExternalLink
 } from 'lucide-react';
 import { formatSiteDateTimeDetailed } from '../../../utils/date';
@@ -40,13 +37,31 @@ export default function LogsIndex({ logs, filter = 'all', search = '', stats = {
         onConfirm: null,
     });
 
-    const handleSearch = (e) => {
-        e.preventDefault();
-        router.get(`/${adminPrefix}/logs`, { filter, search: searchTerm }, { preserveState: true, replace: true });
+    const buildLogsUrl = (nextFilter, nextSearch, page = 1) => {
+        const params = new URLSearchParams();
+        if (nextFilter && nextFilter !== 'all') {
+            params.set('filter', nextFilter);
+        }
+        const term = (nextSearch || '').trim();
+        if (term) {
+            params.set('search', term);
+        }
+        if (page > 1) {
+            params.set('page', String(page));
+        }
+        const qs = params.toString();
+
+        return `/${adminPrefix}/logs${qs ? `?${qs}` : ''}`;
     };
 
-    const handleFilterChange = (newFilter) => {
-        router.get(`/${adminPrefix}/logs`, { filter: newFilter, search: searchTerm }, { preserveState: true, replace: true });
+    const handleSearch = (e) => {
+        e.preventDefault();
+        router.get(buildLogsUrl(filter, searchTerm, 1), {}, { preserveScroll: true, replace: true });
+    };
+
+    const clearSearch = () => {
+        setSearchTerm('');
+        router.get(buildLogsUrl(filter, '', 1), {}, { preserveScroll: true, replace: true });
     };
 
     const handleDelete = (id) => {
@@ -133,13 +148,24 @@ export default function LogsIndex({ logs, filter = 'all', search = '', stats = {
 
     const isHttpUrl = (val) => typeof val === 'string' && /^https?:\/\//i.test(val);
 
-    const formatPaginationLabel = (label) => {
-        if (!label) return '';
-        const lower = String(label).toLowerCase();
-        if (lower.includes('previous') || lower.includes('laquo')) return '‹ Önceki';
-        if (lower.includes('next') || lower.includes('raquo')) return 'Sonraki ›';
-        return String(label);
-    };
+    const currentPage = logs.current_page || 1;
+    const lastPage = logs.last_page || 1;
+    const visiblePages = (() => {
+        const start = Math.max(1, currentPage - 2);
+        const end = Math.min(lastPage, currentPage + 2);
+        const pages = [];
+        for (let page = start; page <= end; page += 1) {
+            pages.push(page);
+        }
+        if (pages[0] !== 1) {
+            pages.unshift(1);
+        }
+        if (pages[pages.length - 1] !== lastPage) {
+            pages.push(lastPage);
+        }
+
+        return pages;
+    })();
 
     const getEventBadge = (log) => {
         if (log.is_bot) {
@@ -321,9 +347,11 @@ export default function LogsIndex({ logs, filter = 'all', search = '', stats = {
                             { key: 'submissions', label: 'İletişim & Yorumlar' },
                             { key: 'views', label: 'Sayfa Ziyaretleri' },
                         ].map((t) => (
-                            <button
+                            <Link
                                 key={t.key}
-                                onClick={() => handleFilterChange(t.key)}
+                                href={buildLogsUrl(t.key, search, 1)}
+                                preserveScroll
+                                replace
                                 className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition-all ${
                                     filter === t.key
                                         ? 'bg-site-accent text-slate-950 border-site-accent font-bold'
@@ -331,7 +359,7 @@ export default function LogsIndex({ logs, filter = 'all', search = '', stats = {
                                 }`}
                             >
                                 {t.label}
-                            </button>
+                            </Link>
                         ))}
                     </div>
 
@@ -343,9 +371,19 @@ export default function LogsIndex({ logs, filter = 'all', search = '', stats = {
                                 type="text"
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
-                                placeholder="IP adresi, URL veya olay ara..."
-                                className="pl-9 pr-3 py-1.5 rounded-lg border border-site-border bg-site-bg text-slate-100 text-xs font-sans focus:outline-none focus:border-site-accent w-full lg:w-64"
+                                placeholder="IP, URL, tarayıcı veya olay ara..."
+                                className="pl-9 pr-8 py-1.5 rounded-lg border border-site-border bg-site-bg text-slate-100 text-xs font-sans focus:outline-none focus:border-site-accent w-full lg:w-72"
                             />
+                            {searchTerm && (
+                                <button
+                                    type="button"
+                                    onClick={clearSearch}
+                                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+                                    title="Aramayı temizle"
+                                >
+                                    <X className="w-3.5 h-3.5" />
+                                </button>
+                            )}
                         </div>
                         <button
                             type="submit"
@@ -537,32 +575,66 @@ export default function LogsIndex({ logs, filter = 'all', search = '', stats = {
                     </div>
 
                     {/* Pagination */}
-                    {logs.links && logs.links.length > 3 && (
-                        <div className="p-4 border-t border-site-border flex flex-wrap items-center justify-between gap-3 text-xs font-sans">
-                            <span className="text-slate-400">
-                                Toplam {logs.total} kayıttan {logs.from}-{logs.to} arası gösteriliyor
-                            </span>
-                            <div className="flex flex-wrap items-center gap-1.5">
-                                {logs.links.map((link, idx) => (
-                                    <button
-                                        key={idx}
-                                        type="button"
-                                        disabled={!link.url}
-                                        onClick={() => link.url && router.visit(link.url, { preserveScroll: true })}
-                                        className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors ${
-                                            link.active
-                                                ? 'bg-site-accent text-slate-950 font-bold border-site-accent'
-                                                : link.url
-                                                ? 'bg-slate-900 border-site-border text-slate-300 hover:border-site-accent hover:text-site-accent'
-                                                : 'bg-transparent border-site-border/40 text-slate-500 opacity-50 cursor-not-allowed'
-                                        }`}
+                    <div className="p-4 border-t border-site-border flex flex-wrap items-center justify-between gap-3 text-xs font-sans">
+                        <span className="text-slate-400">
+                            {logs.total > 0
+                                ? `Toplam ${logs.total} kayıttan ${logs.from}–${logs.to} arası gösteriliyor`
+                                : 'Eşleşen kayıt yok'}
+                        </span>
+                        {lastPage > 1 && (
+                            <nav aria-label="Sayfalama" className="flex flex-wrap items-center gap-1.5">
+                                {currentPage > 1 ? (
+                                    <Link
+                                        href={buildLogsUrl(filter, search, currentPage - 1)}
+                                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border bg-slate-900 border-site-border text-slate-300 hover:border-site-accent hover:text-site-accent text-xs font-medium transition-colors"
                                     >
-                                        {formatPaginationLabel(link.label)}
-                                    </button>
-                                ))}
-                            </div>
-                        </div>
-                    )}
+                                        <ChevronLeft className="w-3.5 h-3.5" />
+                                        Önceki
+                                    </Link>
+                                ) : (
+                                    <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-site-border/40 text-slate-500 opacity-50 cursor-not-allowed">
+                                        <ChevronLeft className="w-3.5 h-3.5" />
+                                        Önceki
+                                    </span>
+                                )}
+                                {visiblePages.map((pageNum, index) => {
+                                    const previous = visiblePages[index - 1];
+                                    const pageClass = pageNum === currentPage
+                                        ? 'bg-site-accent text-slate-950 font-bold border-site-accent'
+                                        : 'bg-slate-900 border-site-border text-slate-300 hover:border-site-accent hover:text-site-accent';
+
+                                    return (
+                                        <Fragment key={pageNum}>
+                                            {previous && pageNum - previous > 1 && (
+                                                <span className="px-1 text-slate-500">…</span>
+                                            )}
+                                            <Link
+                                                href={buildLogsUrl(filter, search, pageNum)}
+                                                aria-current={pageNum === currentPage ? 'page' : undefined}
+                                                className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors ${pageClass}`}
+                                            >
+                                                {pageNum}
+                                            </Link>
+                                        </Fragment>
+                                    );
+                                })}
+                                {currentPage < lastPage ? (
+                                    <Link
+                                        href={buildLogsUrl(filter, search, currentPage + 1)}
+                                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border bg-slate-900 border-site-border text-slate-300 hover:border-site-accent hover:text-site-accent text-xs font-medium transition-colors"
+                                    >
+                                        Sonraki
+                                        <ChevronRight className="w-3.5 h-3.5" />
+                                    </Link>
+                                ) : (
+                                    <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-site-border/40 text-slate-500 opacity-50 cursor-not-allowed">
+                                        Sonraki
+                                        <ChevronRight className="w-3.5 h-3.5" />
+                                    </span>
+                                )}
+                            </nav>
+                        )}
+                    </div>
                 </div>
             </div>
 
