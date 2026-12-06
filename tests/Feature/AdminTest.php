@@ -475,6 +475,109 @@ class AdminTest extends TestCase
         $this->assertDatabaseHas('activity_logs', ['event_type' => 'logs_pruned']);
     }
 
+    public function test_activity_log_pages_keep_order_and_filters_when_the_page_is_past_the_end(): void
+    {
+        $this->createTiedActivityLogs(26);
+
+        $firstPage = $this->actingAs($this->admin)->get('/admin/logs');
+
+        $firstPage->assertOk();
+        $firstPage->assertInertia(fn (Assert $page) => $page
+            ->component('Admin/Logs/Index')
+            ->where('logs.current_page', 1)
+            ->where('logs.last_page', 2)
+            ->where('logs.total', 26)
+            ->has('logs.data', 25)
+            ->where('logs.data.0.url', 'http://localhost/tie-26')
+            ->where('logs.data.24.url', 'http://localhost/tie-2')
+        );
+
+        $secondPage = $this->actingAs($this->admin)->get('/admin/logs?page=2');
+
+        $secondPage->assertOk();
+        $secondPage->assertInertia(fn (Assert $page) => $page
+            ->where('logs.current_page', 2)
+            ->has('logs.data', 1)
+            ->where('logs.data.0.url', 'http://localhost/tie-1')
+        );
+
+        $this->actingAs($this->admin)
+            ->get('/admin/logs?filter=views&page=40')
+            ->assertRedirectToRoute('admin.logs.index', ['filter' => 'views', 'page' => 2]);
+    }
+
+    public function test_activity_log_search_and_filters_return_only_matching_rows(): void
+    {
+        $this->makeActivityLog([
+            'event_type' => 'page_view',
+            'url' => 'http://localhost/deal-100%-off',
+            'ip_address' => '203.0.113.10',
+            'user_agent' => 'Firefox',
+            'is_bot' => false,
+        ]);
+        $this->makeActivityLog([
+            'event_type' => 'comment_submit',
+            'url' => 'http://localhost/blog/a-post',
+            'ip_address' => '203.0.113.11',
+            'is_bot' => false,
+        ]);
+        $this->makeActivityLog([
+            'event_type' => 'bot_blocked',
+            'url' => 'http://localhost/contact',
+            'ip_address' => '198.51.100.8',
+            'user_agent' => 'sqlmap',
+            'is_bot' => true,
+        ]);
+
+        $bots = $this->actingAs($this->admin)->get('/admin/logs?filter=bots');
+
+        $bots->assertOk();
+        $bots->assertInertia(fn (Assert $page) => $page
+            ->where('filter', 'bots')
+            ->where('logs.total', 1)
+            ->where('logs.data.0.event_type', 'bot_blocked')
+        );
+
+        $visitors = $this->actingAs($this->admin)->get('/admin/logs?filter=visitors');
+
+        $visitors->assertOk();
+        $visitors->assertInertia(fn (Assert $page) => $page
+            ->where('logs.total', 2)
+        );
+
+        $literalPercent = $this->actingAs($this->admin)->get('/admin/logs?search='.urlencode('100%'));
+
+        $literalPercent->assertOk();
+        $literalPercent->assertInertia(fn (Assert $page) => $page
+            ->where('search', '100%')
+            ->where('logs.total', 1)
+            ->where('logs.data.0.url', 'http://localhost/deal-100%-off')
+        );
+
+        $label = $this->actingAs($this->admin)->get('/admin/logs?search='.urlencode('Yorum'));
+
+        $label->assertOk();
+        $label->assertInertia(fn (Assert $page) => $page
+            ->where('logs.total', 1)
+            ->where('logs.data.0.event_type', 'comment_submit')
+        );
+
+        $agentOutsideFilter = $this->actingAs($this->admin)->get('/admin/logs?filter=visitors&search=sqlmap');
+
+        $agentOutsideFilter->assertOk();
+        $agentOutsideFilter->assertInertia(fn (Assert $page) => $page
+            ->where('logs.total', 0)
+        );
+
+        $unknownFilter = $this->actingAs($this->admin)->get('/admin/logs?filter=nope');
+
+        $unknownFilter->assertOk();
+        $unknownFilter->assertInertia(fn (Assert $page) => $page
+            ->where('filter', 'all')
+            ->where('logs.total', 3)
+        );
+    }
+
     /**
      * Test blog drafts and cover image support.
      */
@@ -1531,5 +1634,37 @@ class AdminTest extends TestCase
         $this->actingAs($this->admin->fresh())
             ->get('/admin/dashboard')
             ->assertRedirect(route('admin.profile.edit'));
+    }
+
+    /**
+     * @param  array<string, mixed>  $overrides
+     */
+    private function makeActivityLog(array $overrides = []): ActivityLog
+    {
+        return ActivityLog::create(array_merge([
+            'ip_address' => '203.0.113.10',
+            'user_agent' => 'Mozilla/5.0',
+            'event_type' => 'page_view',
+            'method' => 'GET',
+            'url' => 'http://localhost/',
+            'is_bot' => false,
+        ], $overrides));
+    }
+
+    private function createTiedActivityLogs(int $count): void
+    {
+        $stamp = now()->subHour();
+
+        foreach (range(1, $count) as $number) {
+            $log = $this->makeActivityLog([
+                'url' => 'http://localhost/tie-'.$number,
+                'ip_address' => '203.0.113.'.$number,
+            ]);
+
+            ActivityLog::query()->whereKey($log->id)->update([
+                'created_at' => $stamp,
+                'updated_at' => $stamp,
+            ]);
+        }
     }
 }

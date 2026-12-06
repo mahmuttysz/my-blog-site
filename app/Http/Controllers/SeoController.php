@@ -34,11 +34,13 @@ class SeoController extends Controller
     }
 
     /**
-     * Generate dynamic robots.txt disallowing admin panel and advertising sitemap.
+     * Generate dynamic robots.txt.
+     *
+     * The admin prefix is intentionally omitted. Listing it here would publish
+     * the panel URL. Admin responses already send X-Robots-Tag noindex.
      */
     public function robots(Request $request): Response
     {
-        $adminPrefix = trim((string) config('app.admin_prefix', 'admin'), '/');
         $baseUrl = url('/');
         $host = parse_url($baseUrl, PHP_URL_HOST) ?? 'localhost';
 
@@ -47,8 +49,6 @@ class SeoController extends Controller
             '# Compatible with Googlebot, Bingbot, YandexBot, Yahoo! Slurp, DuckDuckBot',
             '',
             'User-agent: *',
-            "Disallow: /{$adminPrefix}/",
-            "Disallow: /{$adminPrefix}",
             'Disallow: /api/',
             'Allow: /',
             'Allow: /blog',
