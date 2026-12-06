@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import ThemeToggle from '../Components/ThemeToggle';
 import PwaInstallPrompt from '../Components/PwaInstallPrompt';
+import AdminAiChat from '../Components/AdminAiChat';
 
 export default function AdminLayout({ children, title, fullWidth = false, noScroll = false }) {
     const { auth, unreadContactsCount, unreadMailboxCount, pendingCommentsCount, blockedBotsCount, flash, adminPrefix = 'admin', dbHealth } = usePage().props;
@@ -393,6 +394,8 @@ export default function AdminLayout({ children, title, fullWidth = false, noScro
                     </div>
                 </footer>
             </div>
+
+            {isSuperAdmin && <AdminAiChat adminPrefix={adminPrefix} />}
         </div>
     );
 }
