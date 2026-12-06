@@ -47,13 +47,13 @@ class ProductionHostTest extends TestCase
     }
 
     /**
-     * Nginx `~*` server names are case-insensitive PCRE patterns.
+     * Nginx server_name regexes use one leading "~". "~*" is not valid there.
      *
      * @return list<string>
      */
     private function hostPatterns(string $serverBlock): array
     {
-        preg_match_all('/~\*(\S+)/', $serverBlock, $matches);
+        preg_match_all('/~(\^\S+)/', $serverBlock, $matches);
 
         return array_map(fn (string $pattern): string => rtrim($pattern, ';'), $matches[1]);
     }
