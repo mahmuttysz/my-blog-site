@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\Admin\ActivityLogController;
+use App\Http\Controllers\Admin\AiChatController;
+use App\Http\Controllers\Admin\AiConversationController;
 use App\Http\Controllers\Admin\AiSettingController;
 use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\BlogController;
@@ -128,6 +130,14 @@ Route::middleware(['auth', 'admin.noindex', 'password.changed'])->prefix($adminP
 
     // SuperAdmin-Only Routes (Mail Server, Mailbox, Sub-Users)
     Route::middleware('role:superadmin')->group(function () {
+        Route::get('/ai-chat/models', [AiChatController::class, 'models'])->name('ai-chat.models');
+        Route::get('/ai-chat/conversations', [AiConversationController::class, 'index'])->name('ai-chat.conversations.index');
+        Route::post('/ai-chat/conversations', [AiConversationController::class, 'store'])->name('ai-chat.conversations.store');
+        Route::get('/ai-chat/conversations/{conversation}', [AiConversationController::class, 'show'])->whereNumber('conversation')->name('ai-chat.conversations.show');
+        Route::post('/ai-chat/conversations/{conversation}/archive', [AiConversationController::class, 'archive'])->whereNumber('conversation')->name('ai-chat.conversations.archive');
+        Route::post('/ai-chat/conversations/{conversation}/restore', [AiConversationController::class, 'restore'])->whereNumber('conversation')->name('ai-chat.conversations.restore');
+        Route::post('/ai-chat', [AiChatController::class, 'store'])->middleware('throttle:20,1')->name('ai-chat.store');
+
         Route::get('/ai-settings', [AiSettingController::class, 'index'])->name('ai-settings.index');
         Route::post('/ai-settings', [AiSettingController::class, 'store'])->name('ai-settings.store');
         Route::get('/ai-settings/usage', [AiSettingController::class, 'usage'])->middleware('throttle:20,1')->name('ai-settings.usage');

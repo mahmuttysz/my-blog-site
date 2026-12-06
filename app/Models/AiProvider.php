@@ -3,9 +3,12 @@
 namespace App\Models;
 
 use Database\Factories\AiProviderFactory;
+use Illuminate\Contracts\Encryption\DecryptException;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Crypt;
 
 class AiProvider extends Model
 {
@@ -55,8 +58,36 @@ class AiProvider extends Model
      */
     protected $casts = [
         'is_enabled' => 'boolean',
-        'api_key' => 'encrypted',
     ];
+
+    /**
+     * Encrypt the API key, and treat a value saved under another app key as missing.
+     */
+    protected function apiKey(): Attribute
+    {
+        return Attribute::make(
+            get: function (mixed $value): ?string {
+                if (! is_string($value) || $value === '') {
+                    return null;
+                }
+
+                try {
+                    $decrypted = Crypt::decrypt($value, false);
+                } catch (DecryptException) {
+                    return null;
+                }
+
+                return is_string($decrypted) && $decrypted !== '' ? $decrypted : null;
+            },
+            set: function (mixed $value): ?string {
+                if (! is_string($value) || $value === '') {
+                    return null;
+                }
+
+                return Crypt::encrypt($value, false);
+            },
+        );
+    }
 
     /**
      * Get the route key for the model.
@@ -84,6 +115,16 @@ class AiProvider extends Model
         }
 
         return filled($this->api_key);
+    }
+
+    /**
+     * Whether a key is stored but cannot be decrypted with the current app key.
+     */
+    public function credentialsAreUnreadable(): bool
+    {
+        $stored = $this->getRawOriginal('api_key');
+
+        return is_string($stored) && $stored !== '' && ! filled($this->api_key);
     }
 
     /**

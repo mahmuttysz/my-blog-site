@@ -29,6 +29,51 @@ class AiCatalog
     }
 
     /**
+     * Enabled text models the admin chat can call.
+     *
+     * @return list<array{slug: string, name: string, models: list<array{identifier: string, is_default: bool}>}>
+     */
+    public function chatProviders(): array
+    {
+        $providers = AiProvider::query()
+            ->where('is_enabled', true)
+            ->whereIn('driver', [AiProvider::DriverOpenAi, AiProvider::DriverAnthropic])
+            ->with(['models' => fn ($query) => $query
+                ->where('kind', AiModel::Text)
+                ->where('is_enabled', true)
+                ->orderBy('sort_order')
+                ->orderBy('id'),
+            ])
+            ->orderBy('id')
+            ->get();
+
+        return $providers
+            ->filter(fn (AiProvider $provider): bool => filled($provider->base_url) && $provider->hasCredentials() && $provider->models->isNotEmpty())
+            ->map(fn (AiProvider $provider): array => [
+                'slug' => $provider->slug,
+                'name' => $provider->name,
+                'models' => $provider->models->map(fn (AiModel $model): array => [
+                    'identifier' => $model->identifier,
+                    'is_default' => $model->is_default,
+                ])->values()->all(),
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Whether an enabled chat provider has a key this app can no longer read.
+     */
+    public function hasUnreadableChatKeys(): bool
+    {
+        return AiProvider::query()
+            ->where('is_enabled', true)
+            ->whereIn('driver', [AiProvider::DriverOpenAi, AiProvider::DriverAnthropic])
+            ->get()
+            ->contains(fn (AiProvider $provider): bool => $provider->credentialsAreUnreadable());
+    }
+
+    /**
      * Resolve the text provider and model that should write the next draft.
      *
      * @return array{slug: string, name: string, driver: string, key: string, model: string, url: string}
