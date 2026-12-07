@@ -55,18 +55,18 @@ Route::middleware(['admin.noindex'])->group(function () use ($adminPrefix) {
     Route::get("/{$adminPrefix}/sw.js", [AdminPwaController::class, 'serviceWorker'])->name('admin.pwa.sw');
 
     Route::get("/{$adminPrefix}/login", [AuthController::class, 'showLogin'])->name('login');
-    Route::post("/{$adminPrefix}/login", [AuthController::class, 'login'])->middleware('throttle:5,1')->name('admin.login.submit');
+    Route::post("/{$adminPrefix}/login", [AuthController::class, 'login'])->middleware('throttle:admin-login')->name('admin.login.submit');
     Route::post("/{$adminPrefix}/logout", [AuthController::class, 'logout'])->name('admin.logout');
 
     // Password Reset Routes
     Route::get("/{$adminPrefix}/forgot-password", [AuthController::class, 'showForgotPassword'])->name('password.request');
-    Route::post("/{$adminPrefix}/forgot-password", [AuthController::class, 'sendResetLink'])->middleware('throttle:5,1')->name('password.email');
+    Route::post("/{$adminPrefix}/forgot-password", [AuthController::class, 'sendResetLink'])->middleware('throttle:admin-password-reset')->name('password.email');
     Route::get("/{$adminPrefix}/reset-password/{token}", [AuthController::class, 'showResetPassword'])->name('password.reset');
-    Route::post("/{$adminPrefix}/reset-password", [AuthController::class, 'resetPassword'])->middleware('throttle:5,1')->name('password.update');
+    Route::post("/{$adminPrefix}/reset-password", [AuthController::class, 'resetPassword'])->middleware('throttle:admin-password-reset')->name('password.update');
 });
 
 // Protected Admin Panel Routes (Protected with auth and noindex header)
-Route::middleware(['auth', 'admin.noindex', 'password.changed'])->prefix($adminPrefix)->name('admin.')->group(function () {
+Route::middleware(['auth', 'auth.session', 'admin.noindex', 'password.changed'])->prefix($adminPrefix)->name('admin.')->group(function () {
     Route::get('/', fn () => redirect()->route('admin.dashboard'));
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 

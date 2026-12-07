@@ -7,12 +7,14 @@ import TurnstileWidget from '../../Components/TurnstileWidget';
 import PwaInstallPrompt from '../../Components/PwaInstallPrompt';
 
 export default function Login({ isLocal = false }) {
-    const { adminPrefix = 'admin', flash } = usePage().props;
+    const { adminPrefix = 'admin', flash, hpTimestamp = '' } = usePage().props;
 
     const { data, setData, post, processing, errors } = useForm({
         login: '',
         password: '',
         remember: true,
+        _hp_field: '',
+        _hp_timestamp: hpTimestamp,
         turnstile_token: '',
     });
 

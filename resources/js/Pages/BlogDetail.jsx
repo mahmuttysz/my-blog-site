@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Head, Link, useForm, router } from '@inertiajs/react';
+import { Head, Link, useForm, usePage, router } from '@inertiajs/react';
 import {
     ArrowLeft,
     Clock,
@@ -21,6 +21,7 @@ import { formatSiteDate, formatSiteDateTime } from '../utils/date';
 import { ShieldAlert } from 'lucide-react';
 
 export default function BlogDetail({ blog, comments = [], isLiked = false, recentBlogs, profile, initialLang = 'tr' }) {
+    const { hpTimestamp = '' } = usePage().props;
     const [lang, setLang] = useState(() => {
         if (typeof window !== 'undefined') {
             const params = new URLSearchParams(window.location.search);
@@ -42,7 +43,7 @@ export default function BlogDetail({ blog, comments = [], isLiked = false, recen
         author_email: '',
         content: '',
         _hp_field: '',
-        _hp_timestamp: Math.floor(Date.now() / 1000),
+        _hp_timestamp: hpTimestamp,
         turnstile_token: '',
     });
 

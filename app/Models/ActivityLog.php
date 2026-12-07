@@ -59,32 +59,13 @@ class ActivityLog extends Model
     }
 
     /**
-     * Resolve the real client IP address, accounting for Cloudflare and reverse proxies.
+     * Resolve the real client IP address via Laravel's trusted proxy configuration.
      */
     public static function resolveClientIp(Request $request): ?string
     {
-        $candidates = [
-            $request->header('CF-Connecting-IP'),
-            $request->header('True-Client-IP'),
-        ];
+        $ip = $request->ip();
 
-        $forwardedFor = $request->header('X-Forwarded-For');
-        if (! empty($forwardedFor)) {
-            foreach (explode(',', $forwardedFor) as $ip) {
-                $candidates[] = trim($ip);
-            }
-        }
-
-        $candidates[] = $request->header('X-Real-IP');
-        $candidates[] = $request->ip();
-
-        foreach ($candidates as $candidate) {
-            if (! empty($candidate) && filter_var($candidate, FILTER_VALIDATE_IP)) {
-                return $candidate;
-            }
-        }
-
-        return $request->ip();
+        return ($ip !== null && filter_var($ip, FILTER_VALIDATE_IP)) ? $ip : null;
     }
 
     /**

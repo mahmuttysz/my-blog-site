@@ -3,8 +3,12 @@
 namespace App\Providers;
 
 use Carbon\Carbon;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Str;
 use RuntimeException;
 
 class AppServiceProvider extends ServiceProvider
@@ -26,6 +30,24 @@ class AppServiceProvider extends ServiceProvider
     {
         Carbon::setLocale('tr');
         date_default_timezone_set(config('app.timezone', 'Europe/Istanbul'));
+
+        RateLimiter::for('admin-login', function (Request $request): array {
+            $identifier = Str::lower(trim((string) ($request->input('login') ?? $request->input('email') ?? '')));
+
+            return [
+                Limit::perMinute(10)->by((string) $request->ip()),
+                Limit::perMinute(5)->by($identifier.'|'.$request->ip()),
+            ];
+        });
+
+        RateLimiter::for('admin-password-reset', function (Request $request): array {
+            $email = Str::lower(trim((string) $request->input('email', '')));
+
+            return [
+                Limit::perMinute(10)->by((string) $request->ip()),
+                Limit::perMinute(5)->by($email.'|'.$request->ip()),
+            ];
+        });
 
         if ($this->app->environment('production')) {
             $error = self::productionConfigurationError(

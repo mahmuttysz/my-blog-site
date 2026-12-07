@@ -9,6 +9,39 @@ use Illuminate\Support\Facades\Http;
 class BotProtectionService
 {
     /**
+     * Generate an HMAC-signed timestamp token for bot speed checks.
+     */
+    public static function generateTimestampToken(?int $timestamp = null): string
+    {
+        $ts = $timestamp ?? time();
+        $signature = hash_hmac('sha256', (string) $ts, (string) config('app.key'));
+
+        return "{$ts}.{$signature}";
+    }
+
+    /**
+     * Parse and verify an HMAC-signed timestamp token.
+     */
+    private function parseVerifiedTimestamp(mixed $rawToken): ?int
+    {
+        if (! is_string($rawToken) || ! str_contains($rawToken, '.')) {
+            return null;
+        }
+
+        [$tsPart, $sigPart] = explode('.', $rawToken, 2);
+        if ($tsPart === '' || $sigPart === '' || ! ctype_digit($tsPart)) {
+            return null;
+        }
+
+        $expectedSignature = hash_hmac('sha256', $tsPart, (string) config('app.key'));
+        if (! hash_equals($expectedSignature, $sigPart)) {
+            return null;
+        }
+
+        return (int) $tsPart;
+    }
+
+    /**
      * Validate incoming request against automated bots and security rules.
      *
      * @return string|null Returns null if legitimate, or error message if bot detected.
@@ -29,32 +62,41 @@ class BotProtectionService
             return 'Güvenlik doğrulaması başarısız oldu.';
         }
 
-        // 2. Submission speed check (humans take at least 1-2 seconds to fill a form)
-        $timestamp = (int) $request->input('_hp_timestamp');
-        if ($timestamp > 0) {
-            $currentTime = time();
-            $elapsed = $currentTime - $timestamp;
+        // 2. Submission speed check (requires a valid HMAC-signed timestamp token)
+        $rawTimestamp = $request->input('_hp_timestamp');
+        $timestamp = $this->parseVerifiedTimestamp($rawTimestamp);
 
-            if ($elapsed < 1) {
-                ActivityLog::logBot(
-                    reason: 'submitted_too_fast',
-                    request: $request,
-                    extra: ['context' => $formContext, 'elapsed_seconds' => $elapsed]
-                );
+        if ($timestamp === null) {
+            ActivityLog::logBot(
+                reason: empty($rawTimestamp) ? 'missing_submission_time' : 'invalid_submission_time',
+                request: $request,
+                extra: ['context' => $formContext]
+            );
 
-                return 'Form çok hızlı gönderildi. Lütfen bir süre bekleyip tekrar deneyin.';
-            }
+            return 'Güvenlik doğrulaması başarısız oldu. Lütfen sayfayı yenileyip tekrar deneyin.';
+        }
 
-            // Reject if token is older than 2 hours (stale replay)
-            if ($elapsed > 7200) {
-                ActivityLog::logBot(
-                    reason: 'stale_submission_time',
-                    request: $request,
-                    extra: ['context' => $formContext, 'elapsed_seconds' => $elapsed]
-                );
+        $elapsed = time() - $timestamp;
 
-                return 'Form oturum süresi doldu. Lütfen sayfayı yenileyip tekrar deneyin.';
-            }
+        if ($elapsed < 1) {
+            ActivityLog::logBot(
+                reason: 'submitted_too_fast',
+                request: $request,
+                extra: ['context' => $formContext, 'elapsed_seconds' => $elapsed]
+            );
+
+            return 'Form çok hızlı gönderildi. Lütfen bir süre bekleyip tekrar deneyin.';
+        }
+
+        // Reject if token is older than 2 hours (stale replay)
+        if ($elapsed > 7200) {
+            ActivityLog::logBot(
+                reason: 'stale_submission_time',
+                request: $request,
+                extra: ['context' => $formContext, 'elapsed_seconds' => $elapsed]
+            );
+
+            return 'Form oturum süresi doldu. Lütfen sayfayı yenileyip tekrar deneyin.';
         }
 
         // 3. Cloudflare Turnstile verification (if enabled)
@@ -100,7 +142,16 @@ class BotProtectionService
                 }
             } catch (\Throwable $e) {
                 report($e);
-                // Do not block legitimate users on external Cloudflare network downtime unless critical
+
+                if ($formContext === 'admin_login') {
+                    ActivityLog::logBot(
+                        reason: 'turnstile_network_error',
+                        request: $request,
+                        extra: ['context' => $formContext]
+                    );
+
+                    return 'Güvenlik doğrulama servisine şu anda ulaşılamıyor. Lütfen tekrar deneyin.';
+                }
             }
         }
 

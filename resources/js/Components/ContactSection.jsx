@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { useForm } from '@inertiajs/react';
+import { useForm, usePage } from '@inertiajs/react';
 import { Send, CheckCircle2, Mail, Loader2, ShieldAlert } from 'lucide-react';
 import { GithubIcon, LinkedinIcon, WhatsappIcon } from './Icons';
 import SocialIcon from './SocialIcon';
 import TurnstileWidget from './TurnstileWidget';
 
 export default function ContactSection({ profile, lang, socials = [] }) {
+    const { hpTimestamp = '' } = usePage().props;
     const isTr = lang === 'tr';
     const [statusMsg, setStatusMsg] = useState(null);
 
@@ -16,7 +17,7 @@ export default function ContactSection({ profile, lang, socials = [] }) {
         message: '',
         lang: lang || 'tr',
         _hp_field: '',
-        _hp_timestamp: Math.floor(Date.now() / 1000),
+        _hp_timestamp: hpTimestamp,
         turnstile_token: '',
     });
 

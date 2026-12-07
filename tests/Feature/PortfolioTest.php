@@ -6,6 +6,7 @@ use App\Mail\ContactAutoReplyMail;
 use App\Mail\ContactNotificationMail;
 use App\Models\Blog;
 use App\Models\Contact;
+use App\Services\BotProtectionService;
 use Database\Seeders\PortfolioSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
@@ -55,6 +56,7 @@ class PortfolioTest extends TestCase
             'subject' => 'Proje Geliştirme Danışmanlığı',
             'message' => 'Merhaba, yeni bir mikroservis projesi için danışmanlık almak istiyoruz.',
             'lang' => 'tr',
+            '_hp_timestamp' => BotProtectionService::generateTimestampToken(time() - 5),
         ];
 
         $response = $this->post('/contact', $payload);
@@ -99,6 +101,7 @@ class PortfolioTest extends TestCase
             'subject' => 'DevOps Architecture Consulting',
             'message' => 'Hello, we would like to hire you for Kubernetes and cloud migration services.',
             'lang' => 'en',
+            '_hp_timestamp' => BotProtectionService::generateTimestampToken(time() - 5),
         ];
 
         $response = $this->post('/contact', $payload);
@@ -131,6 +134,7 @@ class PortfolioTest extends TestCase
             'email' => 'invalid-email',
             'subject' => '',
             'message' => '',
+            '_hp_timestamp' => BotProtectionService::generateTimestampToken(time() - 5),
         ]);
 
         $response->assertSessionHasErrors(['name', 'email', 'subject', 'message']);
@@ -197,6 +201,7 @@ class PortfolioTest extends TestCase
             'author_name' => 'Ali Veli',
             'author_email' => 'ali@example.com',
             'content' => 'Bu makaleyi çok faydalı buldum. Teşekkürler!',
+            '_hp_timestamp' => BotProtectionService::generateTimestampToken(time() - 5),
         ];
 
         $response = $this->postJson('/blog/'.$blog->slug.'/comment', $payload);
@@ -225,6 +230,7 @@ class PortfolioTest extends TestCase
             'author_name' => 'İsimsiz Okur',
             'author_email' => null,
             'content' => 'E-posta vermeden de yorum yapabiliyorum, harika!',
+            '_hp_timestamp' => BotProtectionService::generateTimestampToken(time() - 5),
         ];
 
         $response = $this->postJson('/blog/'.$blog->slug.'/comment', $payload);
@@ -281,7 +287,7 @@ class PortfolioTest extends TestCase
             'email' => 'fast@bot.com',
             'subject' => 'Spam Fast',
             'message' => 'Instant submission spam payload',
-            '_hp_timestamp' => time(), // 0 seconds elapsed
+            '_hp_timestamp' => BotProtectionService::generateTimestampToken(time()), // 0 seconds elapsed
         ];
 
         $response = $this->postJson('/contact', $payload);
