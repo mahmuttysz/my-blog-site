@@ -49,9 +49,8 @@ export default function MailIndex({ settings, accounts = [] }) {
         host: settings?.host || 'smtp.gmail.com',
         port: settings?.port || 587,
         username: settings?.username || '',
-        password: settings?.password || '',
         encryption: settings?.encryption || 'tls',
-        verify_peer: settings?.verify_peer ?? false,
+        verify_peer: settings?.verify_peer ?? true,
         from_address: settings?.from_address || (accounts[0]?.email || 'info@mahmuttuysuz.net'),
         from_name: settings?.from_name || (accounts[0]?.name || 'Mahmut Tüysüz'),
         notify_email: settings?.notify_email || (accounts[0]?.email || 'info@mahmuttuysuz.net'),
@@ -72,7 +71,6 @@ export default function MailIndex({ settings, accounts = [] }) {
             from_address: email,
             from_name: acc?.name || prev.from_name,
             username: email,
-            password: acc?.password || prev.password,
         }));
     };
 
@@ -146,7 +144,7 @@ export default function MailIndex({ settings, accounts = [] }) {
                 host: 'smtp.gmail.com',
                 port: 587,
                 encryption: 'tls',
-                verify_peer: false,
+                verify_peer: true,
             }));
         } else if (preset === 'yandex') {
             setData((prev) => ({
@@ -155,7 +153,7 @@ export default function MailIndex({ settings, accounts = [] }) {
                 host: 'smtp.yandex.com',
                 port: 465,
                 encryption: 'ssl',
-                verify_peer: false,
+                verify_peer: true,
             }));
         } else if (preset === 'outlook') {
             setData((prev) => ({
@@ -164,7 +162,7 @@ export default function MailIndex({ settings, accounts = [] }) {
                 host: 'smtp.office365.com',
                 port: 587,
                 encryption: 'tls',
-                verify_peer: false,
+                verify_peer: true,
             }));
         } else if (preset === 'log') {
             setData((prev) => ({
@@ -322,7 +320,7 @@ export default function MailIndex({ settings, accounts = [] }) {
                                     </span>
                                 )}
                                 <span className="text-site-muted font-mono ml-auto">
-                                    {acc.password ? '••••••••' : 'Şifre Yok'}
+                                    {acc.has_password ? '••••••••' : 'Şifre Yok'}
                                 </span>
                             </div>
                         </div>
@@ -541,7 +539,7 @@ export default function MailIndex({ settings, accounts = [] }) {
                                             SSL / TLS Sertifika Doğrulaması (Verify Peer)
                                         </span>
                                         <span className="text-xs text-site-muted block mt-0.5 leading-relaxed">
-                                            Windows / XAMPP yerel ortamında veya cPanel paylaşımlı SSL sunucularında <em>"certificate verify failed"</em> hatasını önlemek için bu seçeneği <strong>kapalı (önerilen)</strong> tutunuz.
+                                            Canlı ortamda MITM saldırılarına karşı <strong>açık (önerilen)</strong> tutulmalıdır. Yalnızca yerel geliştirme veya geçersiz paylaşımlı sertifikalı sunucularda kapatınız.
                                         </span>
                                     </div>
                                 </label>

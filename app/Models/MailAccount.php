@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Database\Factories\MailAccountFactory;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -25,6 +26,20 @@ class MailAccount extends Model
     ];
 
     /**
+     * @var array<int, string>
+     */
+    protected $hidden = [
+        'password',
+    ];
+
+    /**
+     * @var array<int, string>
+     */
+    protected $appends = [
+        'has_password',
+    ];
+
+    /**
      * @var array<string, string>
      */
     protected $casts = [
@@ -33,6 +48,28 @@ class MailAccount extends Model
         'is_default_notify' => 'boolean',
         'is_active' => 'boolean',
     ];
+
+    /**
+     * Whether a decryptable password is stored for this account.
+     */
+    public function getHasPasswordAttribute(): bool
+    {
+        return filled($this->decryptedPassword());
+    }
+
+    /**
+     * Safely read the decrypted password without throwing if APP_KEY rotated.
+     */
+    public function decryptedPassword(): ?string
+    {
+        try {
+            $password = $this->password;
+        } catch (DecryptException) {
+            return null;
+        }
+
+        return is_string($password) && $password !== '' ? $password : null;
+    }
 
     /**
      * Mailbox messages associated with this account.

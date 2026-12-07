@@ -11,6 +11,21 @@ class MailboxAttachment extends Model
 {
     use HasFactory;
 
+    public const DISK = 'local';
+
+    /**
+     * Safe raster image MIME types allowed for inline thumbnails and previews.
+     *
+     * @var list<string>
+     */
+    public const SAFE_INLINE_IMAGE_MIMES = [
+        'image/jpeg',
+        'image/png',
+        'image/gif',
+        'image/webp',
+        'image/bmp',
+    ];
+
     /**
      * @var array<int, string>
      */
@@ -21,6 +36,13 @@ class MailboxAttachment extends Model
         'content_type',
         'size',
         'is_inline',
+    ];
+
+    /**
+     * @var array<int, string>
+     */
+    protected $hidden = [
+        'file_path',
     ];
 
     /**
@@ -37,10 +59,42 @@ class MailboxAttachment extends Model
     protected static function booted(): void
     {
         static::deleting(function (MailboxAttachment $attachment) {
-            if ($attachment->file_path && Storage::disk('public')->exists($attachment->file_path)) {
-                Storage::disk('public')->delete($attachment->file_path);
-            }
+            $attachment->deleteStoredFile();
         });
+    }
+
+    /**
+     * Resolve the storage disk currently holding this attachment file.
+     */
+    public function resolvedDisk(): ?string
+    {
+        if (! is_string($this->file_path) || $this->file_path === '') {
+            return null;
+        }
+
+        foreach ([self::DISK, 'public'] as $disk) {
+            if (Storage::disk($disk)->exists($this->file_path)) {
+                return $disk;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Remove the attachment file from private and legacy public storage disks.
+     */
+    public function deleteStoredFile(): void
+    {
+        if (! is_string($this->file_path) || $this->file_path === '') {
+            return;
+        }
+
+        foreach ([self::DISK, 'public'] as $disk) {
+            if (Storage::disk($disk)->exists($this->file_path)) {
+                Storage::disk($disk)->delete($this->file_path);
+            }
+        }
     }
 
     /**
@@ -64,14 +118,19 @@ class MailboxAttachment extends Model
     }
 
     /**
-     * Whether this attachment is an image.
+     * Whether this attachment is a non-scriptable raster image (excludes SVG).
      */
     public function getIsImageAttribute(): bool
     {
-        $mime = strtolower((string) $this->content_type);
+        $mime = strtolower(trim((string) $this->content_type));
         $ext = strtolower(pathinfo((string) $this->filename, PATHINFO_EXTENSION));
 
-        return str_starts_with($mime, 'image/') || in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'bmp']);
+        if ($mime === 'image/svg+xml' || in_array($ext, ['svg', 'svgz'], true)) {
+            return false;
+        }
+
+        return in_array($mime, self::SAFE_INLINE_IMAGE_MIMES, true)
+            || ($mime === '' && in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'], true));
     }
 
     /**

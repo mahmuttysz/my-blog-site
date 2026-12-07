@@ -1120,7 +1120,8 @@ class AdminTest extends TestCase
             'subject' => 'İş Birliği Yanıtı',
         ]);
 
-        // 4b. Send email with attachment from mailbox
+        // 4b. Send email with attachment from mailbox (stored on private local disk)
+        Storage::fake('local');
         Storage::fake('public');
         $attachmentFile = UploadedFile::fake()->create('contract.pdf', 150, 'application/pdf');
 
@@ -1140,7 +1141,8 @@ class AdminTest extends TestCase
         $this->assertCount(1, $sentMsg->attachments);
         $attachment = $sentMsg->attachments->first();
         $this->assertEquals('contract.pdf', $attachment->filename);
-        $this->assertTrue(Storage::disk('public')->exists($attachment->file_path));
+        $this->assertTrue(Storage::disk('local')->exists($attachment->file_path));
+        $this->assertFalse(Storage::disk('public')->exists($attachment->file_path));
 
         // 4c. Send email to multiple recipients with semicolon/comma, cc and bcc
         $multiSendResponse = $this->actingAs($this->admin)->post('/admin/mailbox/send', [
@@ -1171,10 +1173,10 @@ class AdminTest extends TestCase
 
         // 4e. Test permanent delete cleans up physical attachment files and DB records
         $filePath = $attachment->file_path;
-        $this->assertTrue(Storage::disk('public')->exists($filePath));
+        $this->assertTrue(Storage::disk('local')->exists($filePath));
         $permDeleteResponse = $this->actingAs($this->admin)->delete("/admin/mailbox/{$sentMsg->id}?permanent=1");
         $permDeleteResponse->assertRedirect();
-        $this->assertFalse(Storage::disk('public')->exists($filePath));
+        $this->assertFalse(Storage::disk('local')->exists($filePath));
         $this->assertDatabaseMissing('mailbox_messages', ['id' => $sentMsg->id]);
         $this->assertDatabaseMissing('mailbox_attachments', ['id' => $attachment->id]);
 

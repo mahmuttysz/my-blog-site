@@ -401,7 +401,7 @@ class MailboxController extends Controller
                 'mail.mailers.smtp.scheme' => $scheme,
                 'mail.mailers.smtp.encryption' => ($settings->encryption === 'none' || empty($settings->encryption)) ? null : $settings->encryption,
                 'mail.mailers.smtp.username' => $account->email,
-                'mail.mailers.smtp.password' => $account->password ?: config('mail.mailers.smtp.password'),
+                'mail.mailers.smtp.password' => $account->decryptedPassword() ?: config('mail.mailers.smtp.password'),
                 'mail.mailers.smtp.verify_peer' => (bool) $settings->verify_peer,
                 'mail.mailers.smtp.auto_tls' => $settings->encryption !== 'none',
                 'mail.from.address' => $account->email,
@@ -474,7 +474,7 @@ class MailboxController extends Controller
                     $dir = "mailbox_attachments/{$account->id}/".date('Y/m');
                     $storagePath = "{$dir}/{$hash}_{$cleanName}";
 
-                    Storage::disk('public')->put($storagePath, file_get_contents($file->getRealPath()));
+                    Storage::disk(MailboxAttachment::DISK)->put($storagePath, file_get_contents($file->getRealPath()));
 
                     MailboxAttachment::create([
                         'mailbox_message_id' => $sentMessage->id,
@@ -528,40 +528,80 @@ class MailboxController extends Controller
     }
 
     /**
-     * Download an attachment file from public storage.
+     * Download an attachment file from private storage.
      */
     public function downloadAttachment(MailboxAttachment $attachment): StreamedResponse
     {
-        if (! Storage::disk('public')->exists($attachment->file_path)) {
+        $disk = $attachment->resolvedDisk();
+        if ($disk === null) {
             abort(404, 'Ek dosyası sunucuda bulunamadı.');
         }
 
-        return Storage::disk('public')->download(
+        $safeName = $this->sanitizeAttachmentFilename($attachment->filename);
+
+        return Storage::disk($disk)->download(
             $attachment->file_path,
-            $attachment->filename,
+            $safeName,
             [
-                'Content-Type' => $attachment->content_type ?: 'application/octet-stream',
+                'Content-Type' => 'application/octet-stream',
+                'X-Content-Type-Options' => 'nosniff',
+                'Content-Security-Policy' => "default-src 'none'; sandbox",
             ]
         );
     }
 
     /**
-     * Preview an attachment file inline in browser.
+     * Preview an attachment inline only when its detected MIME type cannot execute active script content.
      */
     public function previewAttachment(MailboxAttachment $attachment): StreamedResponse
     {
-        if (! Storage::disk('public')->exists($attachment->file_path)) {
+        $disk = $attachment->resolvedDisk();
+        if ($disk === null) {
             abort(404, 'Ek dosyası sunucuda bulunamadı.');
         }
 
-        return Storage::disk('public')->response(
+        $safeName = $this->sanitizeAttachmentFilename($attachment->filename);
+        $detectedMime = strtolower((string) (Storage::disk($disk)->mimeType($attachment->file_path) ?: $attachment->content_type));
+        $ext = strtolower(pathinfo($safeName, PATHINFO_EXTENSION));
+        $blockedExtensions = ['svg', 'svgz', 'html', 'htm', 'xhtml', 'xml', 'js', 'mjs', 'php', 'phtml'];
+        $safeInlineMimes = [...MailboxAttachment::SAFE_INLINE_IMAGE_MIMES, 'application/pdf'];
+
+        if (! in_array($detectedMime, $safeInlineMimes, true) || in_array($ext, $blockedExtensions, true)) {
+            return Storage::disk($disk)->download(
+                $attachment->file_path,
+                $safeName,
+                [
+                    'Content-Type' => 'application/octet-stream',
+                    'X-Content-Type-Options' => 'nosniff',
+                    'Content-Security-Policy' => "default-src 'none'; sandbox",
+                ]
+            );
+        }
+
+        $csp = $detectedMime === 'application/pdf'
+            ? "default-src 'none'; object-src 'self'; frame-ancestors 'self'"
+            : "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox";
+
+        return Storage::disk($disk)->response(
             $attachment->file_path,
-            $attachment->filename,
+            $safeName,
             [
-                'Content-Type' => $attachment->content_type ?: 'application/octet-stream',
-                'Content-Disposition' => 'inline; filename="'.$attachment->filename.'"',
+                'Content-Type' => $detectedMime,
+                'X-Content-Type-Options' => 'nosniff',
+                'Content-Security-Policy' => $csp,
             ]
         );
+    }
+
+    /**
+     * Strip control characters and path separators from an untrusted attachment filename.
+     */
+    private function sanitizeAttachmentFilename(?string $filename): string
+    {
+        $clean = preg_replace('/[\x00-\x1F\x7F]+/', '', basename((string) $filename)) ?? '';
+        $clean = str_replace(['"', '\\', '/'], '_', trim($clean));
+
+        return $clean !== '' ? $clean : 'ek_dosya';
     }
 
     /**

@@ -1,4 +1,5 @@
-import React, { useRef, useState, useEffect, useCallback } from 'react';
+import React, { useRef, useState, useEffect } from 'react';
+import { escapeHtml, sanitizeLinkUrl, sanitizeRichHtml } from '../utils/sanitizeHtml';
 import {
     Bold,
     Italic,
@@ -41,17 +42,16 @@ export default function RichTextEditor({
     const [sourceCode, setSourceCode] = useState(value);
     const isInternalChange = useRef(false);
 
-    // Format plain text into HTML if needed
+    // Format plain text into HTML if needed and strip any unsafe tags/attributes
     const ensureHtml = (val) => {
         if (!val) return '';
-        // If string does not contain HTML tags, convert newlines to <br> or <p>
         if (!/<[a-z][\s\S]*>/i.test(val)) {
             return val
                 .split('\n\n')
-                .map((para) => `<p>${para.replace(/\n/g, '<br>')}</p>`)
+                .map((para) => `<p>${escapeHtml(para).replace(/\n/g, '<br>')}</p>`)
                 .join('');
         }
-        return val;
+        return sanitizeRichHtml(val);
     };
 
     // Initialize content
@@ -97,11 +97,16 @@ export default function RichTextEditor({
 
         const url = window.prompt('Bağlantı adresi (URL) giriniz:', 'https://');
         if (url && url.trim() !== '' && url !== 'https://') {
+            const safeUrl = sanitizeLinkUrl(url);
+            if (!safeUrl) {
+                return;
+            }
+
             if (selectedText.length === 0) {
-                // If nothing was selected, insert HTML link directly
-                document.execCommand('insertHTML', false, `<a href="${url.trim()}" target="_blank" rel="noopener noreferrer">${url.trim()}</a>`);
+                const escapedUrl = escapeHtml(safeUrl);
+                document.execCommand('insertHTML', false, `<a href="${escapedUrl}" target="_blank" rel="noopener noreferrer">${escapedUrl}</a>`);
             } else {
-                document.execCommand('createLink', false, url.trim());
+                document.execCommand('createLink', false, safeUrl);
             }
             handleInput();
         }
@@ -110,12 +115,13 @@ export default function RichTextEditor({
     // Toggle between visual and source mode
     const toggleSourceMode = () => {
         if (isSourceMode) {
-            // Switching back to visual mode
+            const cleanSource = sanitizeRichHtml(sourceCode);
             if (editorRef.current) {
-                editorRef.current.innerHTML = sourceCode;
+                editorRef.current.innerHTML = cleanSource;
             }
+            setSourceCode(cleanSource);
             if (onChange) {
-                onChange(sourceCode);
+                onChange(cleanSource);
             }
             setIsSourceMode(false);
         } else {

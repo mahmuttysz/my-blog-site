@@ -24,9 +24,7 @@ class MailboxMessage extends Model
         static::forceDeleting(function (MailboxMessage $message) {
             // Physically delete all associated attachment files from storage disk only on permanent deletion
             foreach ($message->attachments()->get() as $attachment) {
-                if ($attachment->file_path && Storage::disk('public')->exists($attachment->file_path)) {
-                    Storage::disk('public')->delete($attachment->file_path);
-                }
+                $attachment->deleteStoredFile();
                 $attachment->delete();
             }
         });

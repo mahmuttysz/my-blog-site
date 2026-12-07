@@ -4,6 +4,7 @@ import AdminLayout from '../../../Layouts/AdminLayout';
 import ConfirmModal from '../../../Components/ConfirmModal';
 import RichTextEditor from '../../../Components/RichTextEditor';
 import { formatTurkishDateTime } from '../../../utils/date';
+import { escapeHtml, sanitizeRichHtml } from '../../../utils/sanitizeHtml';
 import {
     Inbox,
     Send,
@@ -571,21 +572,13 @@ export default function MailboxIndex({
         setComposeAttachments((prev) => prev.filter((_, idx) => idx !== indexToRemove));
     };
 
-    // Helper to sanitize quoted content when replying (strip body/html wrapper, scripts, styles)
+    // Helper to sanitize quoted content when replying (inert DOM allowlist, strips scripts/handlers/media)
     const cleanQuotedHtml = (rawHtml) => {
         if (!rawHtml) return '';
-        // If placeholder for binary/attachment, don't quote placeholder
         if (rawHtml.includes('İleti ek veya ikili veri') || rawHtml.includes('ekli dosyalar ek bölümünde')) {
             return '';
         }
-        let cleaned = rawHtml.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '');
-        cleaned = cleaned.replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, '');
-        const bodyMatch = cleaned.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
-        if (bodyMatch && bodyMatch[1]) {
-            cleaned = bodyMatch[1];
-        }
-        cleaned = cleaned.replace(/<\/?(html|head|meta|link|body)[^>]*>/gi, '');
-        return cleaned.trim();
+        return sanitizeRichHtml(rawHtml);
     };
 
     // Helper to extract clean email addresses from a string
@@ -604,8 +597,10 @@ export default function MailboxIndex({
             const myEmail = (currentAccount?.email || '').toLowerCase().trim();
             const replySubject = replyTo.subject?.startsWith('Re:') ? replyTo.subject : `Re: ${replyTo.subject || ''}`;
             const quotedDate = replyTo.received_at ? formatTurkishDateTime(replyTo.received_at) : '';
-            const cleanedContent = cleanQuotedHtml(replyTo.body_html) || `<p>${(replyTo.body_text || '').replace(/\n/g, '<br>')}</p>`;
-            const quotedBody = `<p><br></p><p><br></p><blockquote><p><strong>--- ${quotedDate} tarihinde ${replyTo.sender_name || replyTo.sender_email} yazdı ---</strong></p>${cleanedContent}</blockquote>`;
+            const safeFallbackText = escapeHtml(replyTo.body_text || '').replace(/\n/g, '<br>');
+            const cleanedContent = cleanQuotedHtml(replyTo.body_html) || `<p>${safeFallbackText}</p>`;
+            const safeAuthor = escapeHtml(replyTo.sender_name || replyTo.sender_email || '');
+            const quotedBody = `<p><br></p><p><br></p><blockquote><p><strong>--- ${escapeHtml(quotedDate)} tarihinde ${safeAuthor} yazdı ---</strong></p>${cleanedContent}</blockquote>`;
 
             let toField = '';
             let ccField = '';

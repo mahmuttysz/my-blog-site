@@ -14,7 +14,19 @@ use Throwable;
 class ImapService
 {
     /**
-     * Open an IMAP stream socket connection for a mail account.
+     * Quote and validate an IMAP string literal to prevent CRLF / quote injection (RFC 3501).
+     */
+    public static function quoteImapString(string $value): string
+    {
+        if (str_contains($value, "\r") || str_contains($value, "\n") || str_contains($value, "\0")) {
+            throw new \InvalidArgumentException('IMAP parametresi geçersiz kontrol karakteri içeriyor.');
+        }
+
+        return '"'.str_replace(['\\', '"'], ['\\\\', '\\"'], $value).'"';
+    }
+
+    /**
+     * Open an encrypted IMAP stream socket connection for a mail account.
      *
      * @return resource|false
      */
@@ -28,51 +40,127 @@ class ImapService
             return false;
         }
 
-        $host = $settings->host;
-        $port = 993; // Default IMAPS SSL port
+        $host = trim((string) $settings->host);
+        if (preg_match('/[\r\n\0\/\\\\\s]/', $host)) {
+            $error = 'IMAP sunucu adresi geçersiz karakterler içeriyor.';
 
-        // Allow SSL context with self-signed certificate if verify_peer is false
+            return false;
+        }
+
+        $verifyPeer = (bool) $settings->verify_peer;
+        $requireTls = $settings->encryption !== 'none';
+        $isLoopback = in_array(strtolower($host), ['127.0.0.1', 'localhost', '::1'], true);
+
+        if (! $requireTls && app()->isProduction() && ! $isLoopback) {
+            $error = 'Yayın ortamında şifresiz (düz metin) IMAP bağlantısına izin verilmez. TLS veya SSL etkinleştirin.';
+
+            return false;
+        }
+
         $context = stream_context_create([
             'ssl' => [
-                'verify_peer' => (bool) $settings->verify_peer,
-                'verify_peer_name' => (bool) $settings->verify_peer,
-                'allow_self_signed' => true,
+                'verify_peer' => $verifyPeer,
+                'verify_peer_name' => $verifyPeer,
+                'allow_self_signed' => ! $verifyPeer,
+                'SNI_enabled' => true,
+                'peer_name' => $host,
             ],
         ]);
 
         $errno = 0;
         $errstr = '';
         $timeout = 6;
+        $fp = false;
+        $port = 993;
 
-        // Try SSL on port 993 first
-        $fp = @stream_socket_client("ssl://{$host}:{$port}", $errno, $errstr, $timeout, STREAM_CLIENT_CONNECT, $context);
+        if ($requireTls) {
+            // 1. Prefer implicit TLS (IMAPS) on port 993
+            $fp = @stream_socket_client("ssl://{$host}:{$port}", $errno, $errstr, $timeout, STREAM_CLIENT_CONNECT, $context);
+            if ($fp) {
+                stream_set_timeout($fp, 8);
+                $greeting = fgets($fp);
+                if (! $greeting || ! str_contains($greeting, '* OK')) {
+                    fclose($fp);
+                    $error = 'IMAP sunucusu geçerli karşılama yanıtı vermedi: '.trim((string) $greeting);
 
-        // Fallback to plain TCP on port 143 if 993 failed
-        if (! $fp) {
+                    return false;
+                }
+            } else {
+                // 2. Fallback to port 143 ONLY if STARTTLS succeeds before sending credentials
+                $port = 143;
+                $fp = @stream_socket_client("tcp://{$host}:{$port}", $errno, $errstr, $timeout, STREAM_CLIENT_CONNECT, $context);
+                if (! $fp) {
+                    $error = "Güvenli IMAP sunucusuna bağlanılamadı ({$host}:993 / STARTTLS 143): {$errstr} ({$errno}).";
+
+                    return false;
+                }
+
+                stream_set_timeout($fp, 8);
+                $greeting = fgets($fp);
+                if (! $greeting || ! str_contains($greeting, '* OK')) {
+                    fclose($fp);
+                    $error = 'IMAP sunucusu geçerli karşılama yanıtı vermedi: '.trim((string) $greeting);
+
+                    return false;
+                }
+
+                fwrite($fp, "A000 STARTTLS\r\n");
+                $startTlsRes = '';
+                $startTlsOk = false;
+                while ($line = fgets($fp)) {
+                    $startTlsRes = $line;
+                    if (str_starts_with($line, 'A000 OK')) {
+                        $startTlsOk = true;
+                        break;
+                    }
+                    if (str_starts_with($line, 'A000 ')) {
+                        break;
+                    }
+                }
+
+                $cryptoMethod = STREAM_CRYPTO_METHOD_TLSv1_2_CLIENT
+                    | (defined('STREAM_CRYPTO_METHOD_TLSv1_3_CLIENT') ? STREAM_CRYPTO_METHOD_TLSv1_3_CLIENT : 0);
+
+                if (! $startTlsOk || @stream_socket_enable_crypto($fp, true, $cryptoMethod) !== true) {
+                    fclose($fp);
+                    $error = 'IMAP bağlantısı TLS ile şifrelenemedi (STARTTLS başarısız). Kimlik bilgileri gönderilmeden bağlantı kapatıldı: '.trim($startTlsRes);
+
+                    return false;
+                }
+            }
+        } else {
+            // Local/loopback explicit non-TLS mode
             $port = 143;
             $fp = @stream_socket_client("tcp://{$host}:{$port}", $errno, $errstr, $timeout);
+            if (! $fp) {
+                $error = "IMAP sunucusuna bağlanılamadı ({$host}:{$port}): {$errstr} ({$errno}).";
+
+                return false;
+            }
+
+            stream_set_timeout($fp, 8);
+            $greeting = fgets($fp);
+            if (! $greeting || ! str_contains($greeting, '* OK')) {
+                fclose($fp);
+                $error = 'IMAP sunucusu geçerli karşılama yanıtı vermedi: '.trim((string) $greeting);
+
+                return false;
+            }
         }
 
-        if (! $fp) {
-            $error = "IMAP sunucusuna bağlanılamadı ({$host}:{$port}): {$errstr} ({$errno}). E-posta Sunucusu ayarlarındaki sunucu adresini kontrol edin.";
-
-            return false;
-        }
-
-        stream_set_timeout($fp, 8);
-
-        // Read server greeting
-        $greeting = fgets($fp);
-        if (! $greeting || ! str_contains($greeting, '* OK')) {
+        // Login with properly quoted/escaped IMAP strings
+        $password = (string) ($account->decryptedPassword() ?: config('mail.mailers.smtp.password', ''));
+        try {
+            $quotedEmail = static::quoteImapString($account->email);
+            $quotedPassword = static::quoteImapString($password);
+        } catch (\InvalidArgumentException $e) {
             fclose($fp);
-            $error = 'IMAP sunucusu geçerli karşılama yanıtı vermedi: '.trim((string) $greeting);
+            $error = $e->getMessage();
 
             return false;
         }
 
-        // Login
-        $password = $account->password ?: config('mail.mailers.smtp.password');
-        fwrite($fp, "A001 LOGIN \"{$account->email}\" \"{$password}\"\r\n");
+        fwrite($fp, "A001 LOGIN {$quotedEmail} {$quotedPassword}\r\n");
         $loginRes = fgets($fp);
 
         if (! $loginRes || ! str_contains($loginRes, 'A001 OK')) {
@@ -317,7 +405,8 @@ class ImapService
             }
 
             // Select mailbox folder
-            fwrite($fp, "A002 SELECT \"{$remoteFolder}\"\r\n");
+            $quotedRemoteFolder = static::quoteImapString($remoteFolder);
+            fwrite($fp, "A002 SELECT {$quotedRemoteFolder}\r\n");
             $exists = 0;
             $selectOk = false;
             while ($line = fgets($fp)) {
@@ -474,7 +563,7 @@ class ImapService
                             $cleanFilename = preg_replace('/[^a-zA-Z0-9_\-\.]/', '_', $att['filename']);
                             $storagePath = "mailbox_attachments/{$account->id}/".date('Y/m')."/{$hash}_{$cleanFilename}";
 
-                            Storage::disk('public')->put($storagePath, $att['content']);
+                            Storage::disk(MailboxAttachment::DISK)->put($storagePath, $att['content']);
 
                             MailboxAttachment::create([
                                 'mailbox_message_id' => $message->id,
@@ -890,7 +979,7 @@ class ImapService
         try {
             $rawName = mb_convert_encoding($name, 'UTF7-IMAP', 'UTF-8');
 
-            fwrite($fp, "A010 CREATE \"{$rawName}\"\r\n");
+            fwrite($fp, 'A010 CREATE '.static::quoteImapString($rawName)."\r\n");
             $res = '';
             while ($l = fgets($fp)) {
                 $res .= $l;
@@ -901,7 +990,7 @@ class ImapService
 
             if (! str_contains($res, 'A010 OK')) {
                 // Fallback: check if namespace prefix INBOX. is required
-                fwrite($fp, "A010B CREATE \"INBOX.{$rawName}\"\r\n");
+                fwrite($fp, 'A010B CREATE '.static::quoteImapString('INBOX.'.$rawName)."\r\n");
                 $resB = '';
                 while ($l = fgets($fp)) {
                     $resB .= $l;
@@ -920,7 +1009,7 @@ class ImapService
             }
 
             // Also subscribe to folder so it shows in all IMAP clients
-            fwrite($fp, "A011 SUBSCRIBE \"{$rawName}\"\r\n");
+            fwrite($fp, 'A011 SUBSCRIBE '.static::quoteImapString($rawName)."\r\n");
             while ($l = fgets($fp)) {
                 if (str_starts_with($l, 'A011 ')) {
                     break;
@@ -995,7 +1084,9 @@ class ImapService
         }
 
         try {
-            fwrite($fp, "A020 RENAME \"{$oldRaw}\" \"{$newRaw}\"\r\n");
+            $quotedOldRaw = static::quoteImapString($oldRaw);
+            $quotedNewRaw = static::quoteImapString($newRaw);
+            fwrite($fp, "A020 RENAME {$quotedOldRaw} {$quotedNewRaw}\r\n");
             $res = '';
             while ($l = fgets($fp)) {
                 $res .= $l;
@@ -1011,13 +1102,13 @@ class ImapService
             }
 
             // Update subscriptions
-            fwrite($fp, "A021 UNSUBSCRIBE \"{$oldRaw}\"\r\n");
+            fwrite($fp, "A021 UNSUBSCRIBE {$quotedOldRaw}\r\n");
             while ($l = fgets($fp)) {
                 if (str_starts_with($l, 'A021 ')) {
                     break;
                 }
             }
-            fwrite($fp, "A022 SUBSCRIBE \"{$newRaw}\"\r\n");
+            fwrite($fp, "A022 SUBSCRIBE {$quotedNewRaw}\r\n");
             while ($l = fgets($fp)) {
                 if (str_starts_with($l, 'A022 ')) {
                     break;
@@ -1080,15 +1171,16 @@ class ImapService
         }
 
         try {
+            $quotedRaw = static::quoteImapString($raw);
             // Unsubscribe first
-            fwrite($fp, "A029 UNSUBSCRIBE \"{$raw}\"\r\n");
+            fwrite($fp, "A029 UNSUBSCRIBE {$quotedRaw}\r\n");
             while ($l = fgets($fp)) {
                 if (str_starts_with($l, 'A029 ')) {
                     break;
                 }
             }
 
-            fwrite($fp, "A030 DELETE \"{$raw}\"\r\n");
+            fwrite($fp, "A030 DELETE {$quotedRaw}\r\n");
             $res = '';
             while ($l = fgets($fp)) {
                 $res .= $l;
@@ -1162,13 +1254,16 @@ class ImapService
         $newUid = $message->message_uid;
 
         // If message has message_uid and remote folders are identified, attempt IMAP UID MOVE
-        if ($message->message_uid && $destRemote && $sourceRemote !== $destRemote) {
+        $uid = (string) ($message->message_uid ?? '');
+        if ($uid !== '' && ctype_digit($uid) && $destRemote && $sourceRemote !== $destRemote) {
             $error = null;
             $fp = static::connect($account, $error);
             if ($fp) {
                 try {
+                    $quotedSource = static::quoteImapString($sourceRemote);
+                    $quotedDest = static::quoteImapString($destRemote);
                     // Select source folder
-                    fwrite($fp, "A002 SELECT \"{$sourceRemote}\"\r\n");
+                    fwrite($fp, "A002 SELECT {$quotedSource}\r\n");
                     while ($l = fgets($fp)) {
                         if (str_starts_with($l, 'A002 OK') || str_starts_with($l, 'A002 NO') || str_starts_with($l, 'A002 BAD')) {
                             break;
@@ -1176,7 +1271,7 @@ class ImapService
                     }
 
                     // Attempt UID MOVE
-                    fwrite($fp, "A040 UID MOVE {$message->message_uid} \"{$destRemote}\"\r\n");
+                    fwrite($fp, "A040 UID MOVE {$uid} {$quotedDest}\r\n");
                     $moveRes = '';
                     while ($l = fgets($fp)) {
                         $moveRes .= $l;
@@ -1192,7 +1287,7 @@ class ImapService
                         }
                     } else {
                         // Fallback to COPY + STORE \Deleted + EXPUNGE if MOVE failed
-                        fwrite($fp, "A041 UID COPY {$message->message_uid} \"{$destRemote}\"\r\n");
+                        fwrite($fp, "A041 UID COPY {$uid} {$quotedDest}\r\n");
                         $copyRes = '';
                         while ($l = fgets($fp)) {
                             $copyRes .= $l;
@@ -1204,7 +1299,7 @@ class ImapService
                             $newUid = (string) $cm[1];
                         }
 
-                        fwrite($fp, "A042 UID STORE {$message->message_uid} +FLAGS (\\Deleted)\r\n");
+                        fwrite($fp, "A042 UID STORE {$uid} +FLAGS (\\Deleted)\r\n");
                         while ($l = fgets($fp)) {
                             if (str_starts_with($l, 'A042 ')) {
                                 break;
@@ -1244,7 +1339,8 @@ class ImapService
      */
     public static function deleteMessagePermanently(MailAccount $account, MailboxMessage $message): array
     {
-        if ($message->message_uid) {
+        $uid = (string) ($message->message_uid ?? '');
+        if ($uid !== '' && ctype_digit($uid)) {
             $folders = static::getFolders($account);
             $remoteFolder = 'INBOX';
             foreach ($folders as $f) {
@@ -1258,7 +1354,7 @@ class ImapService
             $fp = static::connect($account, $error);
             if ($fp) {
                 try {
-                    fwrite($fp, "A002 SELECT \"{$remoteFolder}\"\r\n");
+                    fwrite($fp, 'A002 SELECT '.static::quoteImapString($remoteFolder)."\r\n");
                     while ($l = fgets($fp)) {
                         if (str_starts_with($l, 'A002 OK') || str_starts_with($l, 'A002 NO') || str_starts_with($l, 'A002 BAD')) {
                             break;
@@ -1266,7 +1362,7 @@ class ImapService
                     }
 
                     // Mark as \Deleted
-                    fwrite($fp, "A050 UID STORE {$message->message_uid} +FLAGS (\\Deleted)\r\n");
+                    fwrite($fp, "A050 UID STORE {$uid} +FLAGS (\\Deleted)\r\n");
                     while ($l = fgets($fp)) {
                         if (str_starts_with($l, 'A050 ')) {
                             break;
@@ -1301,7 +1397,8 @@ class ImapService
      */
     public static function setMessageFlags(MailAccount $account, MailboxMessage $message, ?bool $isRead = null, ?bool $isStarred = null): void
     {
-        if (! $message->message_uid) {
+        $uid = (string) ($message->message_uid ?? '');
+        if ($uid === '' || ! ctype_digit($uid)) {
             return;
         }
 
@@ -1321,7 +1418,7 @@ class ImapService
         }
 
         try {
-            fwrite($fp, "A002 SELECT \"{$remoteFolder}\"\r\n");
+            fwrite($fp, 'A002 SELECT '.static::quoteImapString($remoteFolder)."\r\n");
             while ($l = fgets($fp)) {
                 if (str_starts_with($l, 'A002 OK') || str_starts_with($l, 'A002 NO') || str_starts_with($l, 'A002 BAD')) {
                     break;
@@ -1330,7 +1427,7 @@ class ImapService
 
             if ($isRead !== null) {
                 $flagOp = $isRead ? '+FLAGS (\\Seen)' : '-FLAGS (\\Seen)';
-                fwrite($fp, "A060 UID STORE {$message->message_uid} {$flagOp}\r\n");
+                fwrite($fp, "A060 UID STORE {$uid} {$flagOp}\r\n");
                 while ($l = fgets($fp)) {
                     if (str_starts_with($l, 'A060 ')) {
                         break;
@@ -1340,7 +1437,7 @@ class ImapService
 
             if ($isStarred !== null) {
                 $flagOp = $isStarred ? '+FLAGS (\\Flagged)' : '-FLAGS (\\Flagged)';
-                fwrite($fp, "A061 UID STORE {$message->message_uid} {$flagOp}\r\n");
+                fwrite($fp, "A061 UID STORE {$uid} {$flagOp}\r\n");
                 while ($l = fgets($fp)) {
                     if (str_starts_with($l, 'A061 ')) {
                         break;
