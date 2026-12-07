@@ -7,7 +7,9 @@ use App\Models\ActivityLog;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -48,7 +50,13 @@ class UserController extends Controller
             'username' => ['required', 'string', 'alpha_dash', 'min:3', 'max:50', 'unique:users,username'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'role' => ['required', 'string', 'in:admin,editor'],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'password' => [
+                'required',
+                'string',
+                'confirmed',
+                app()->isProduction() ? Password::min(12) : Password::min(8),
+                'not_in:password123',
+            ],
         ]);
 
         $user = User::create([
@@ -86,18 +94,27 @@ class UserController extends Controller
             'username' => ['required', 'string', 'alpha_dash', 'min:3', 'max:50', 'unique:users,username,'.$user->id],
             'email' => ['required', 'email', 'max:255', 'unique:users,email,'.$user->id],
             'role' => ['required', 'string', 'in:admin,editor'],
-            'password' => ['nullable', 'string', 'min:8', 'confirmed'],
+            'password' => [
+                'nullable',
+                'string',
+                'confirmed',
+                app()->isProduction() ? Password::min(12) : Password::min(8),
+                'not_in:password123',
+            ],
         ]);
 
         if (! $user->isSuperAdmin() && $user->id === $request->user()->id && $validated['role'] !== 'admin') {
             return back()->withErrors(['role' => 'Kendi yönetici yetkinizi kaldıramazsınız.']);
         }
 
+        $previousRole = $user->role;
+        $newRole = $user->isSuperAdmin() ? 'superadmin' : $validated['role'];
+
         $updateData = [
             'name' => $validated['name'],
             'username' => $validated['username'],
             'email' => $validated['email'],
-            'role' => $user->isSuperAdmin() ? 'superadmin' : $validated['role'],
+            'role' => $newRole,
         ];
 
         if (! empty($validated['password'])) {
@@ -105,6 +122,10 @@ class UserController extends Controller
         }
 
         $user->update($updateData);
+
+        if ($user->id !== $request->user()->id && ($previousRole !== $newRole || ! empty($validated['password']))) {
+            $this->invalidateUserSessions($user->id);
+        }
 
         ActivityLog::logEvent('sub_user_updated', $request, [
             'user_id' => $user->id,
@@ -132,7 +153,9 @@ class UserController extends Controller
         }
 
         $name = $user->name;
+        $userId = $user->id;
         $user->delete();
+        $this->invalidateUserSessions($userId);
 
         ActivityLog::logEvent('sub_user_deleted', $request, [
             'name' => $name,
@@ -140,5 +163,15 @@ class UserController extends Controller
 
         return redirect()->route('admin.users.index')
             ->with('success', "'{$name}' kullanıcısı silindi.");
+    }
+
+    /**
+     * Remove all active database sessions for a user.
+     */
+    private function invalidateUserSessions(int $userId): void
+    {
+        DB::table(config('session.table', 'sessions'))
+            ->where('user_id', $userId)
+            ->delete();
     }
 }

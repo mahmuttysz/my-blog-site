@@ -16,6 +16,7 @@ use App\Models\SocialLink;
 use App\Models\User;
 use App\Notifications\AdminResetPasswordNotification;
 use App\Providers\AppServiceProvider;
+use App\Services\BotProtectionService;
 use Database\Seeders\MailAccountSeeder;
 use Database\Seeders\PortfolioSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -73,6 +74,7 @@ class AdminTest extends TestCase
         $response = $this->post('/admin/login', [
             'email' => 'admin@mahmuttuysuz.net',
             'password' => 'password123',
+            '_hp_timestamp' => BotProtectionService::generateTimestampToken(time() - 5),
         ]);
 
         $this->assertAuthenticatedAs($this->admin);
@@ -83,6 +85,7 @@ class AdminTest extends TestCase
         $usernameResponse = $this->post('/admin/login', [
             'login' => 'mahmut',
             'password' => 'password123',
+            '_hp_timestamp' => BotProtectionService::generateTimestampToken(time() - 5),
         ]);
 
         $this->assertAuthenticatedAs($this->admin);
@@ -97,6 +100,7 @@ class AdminTest extends TestCase
         $response = $this->post('/admin/login', [
             'email' => 'admin@mahmuttuysuz.net',
             'password' => 'wrong-password',
+            '_hp_timestamp' => BotProtectionService::generateTimestampToken(time() - 5),
         ]);
 
         $this->assertGuest();
@@ -396,13 +400,13 @@ class AdminTest extends TestCase
             'is_bot' => true,
         ]);
 
-        // Verify real client IP resolution from Cloudflare/Proxy headers
+        // Verify spoofed proxy headers are ignored when not resolved via trusted proxies
         $proxyRequest = Request::create('/contact', 'POST', [], [], [], [
             'HTTP_CF_CONNECTING_IP' => '198.51.100.42',
             'HTTP_USER_AGENT' => 'CustomAgent/1.0',
         ]);
         $proxyLog = ActivityLog::logEvent('page_view', $proxyRequest);
-        $this->assertEquals('198.51.100.42', $proxyLog->ip_address);
+        $this->assertEquals('127.0.0.1', $proxyLog->ip_address);
         $this->assertEquals('CustomAgent/1.0', $proxyLog->user_agent);
         $proxyLog->delete();
 
@@ -1330,6 +1334,7 @@ class AdminTest extends TestCase
         $this->post('/admin/login', [
             'login' => $this->admin->username,
             'password' => 'newpassword123',
+            '_hp_timestamp' => BotProtectionService::generateTimestampToken(time() - 5),
         ])->assertRedirect('/admin/dashboard');
         $this->assertAuthenticatedAs($this->admin);
     }
@@ -1381,7 +1386,9 @@ class AdminTest extends TestCase
         $this->assertEquals('editor', $editor->role);
 
         // Editor cannot access sub-user management
+        $this->flushSession();
         $this->actingAs($editor)->get('/admin/users')->assertStatus(403);
+        $this->flushSession();
 
         // Admin can update sub-user
         $this->actingAs($this->admin)->put("/admin/users/{$editor->id}", [
@@ -1481,6 +1488,7 @@ class AdminTest extends TestCase
         $this->post('/admin/login', [
             'login' => 'mahmut',
             'password' => 'password123',
+            '_hp_timestamp' => BotProtectionService::generateTimestampToken(time() - 5),
         ])->assertSessionHasErrors('turnstile_token');
         $this->assertGuest();
 
@@ -1488,6 +1496,7 @@ class AdminTest extends TestCase
         $this->post('/admin/login', [
             'login' => 'mahmut',
             'password' => 'password123',
+            '_hp_timestamp' => BotProtectionService::generateTimestampToken(time() - 5),
             'turnstile_token' => 'test-token',
         ])->assertRedirect('/admin/dashboard');
         $this->assertAuthenticatedAs($this->admin);
@@ -1628,6 +1637,7 @@ class AdminTest extends TestCase
         $response = $this->withHeader('Sec-Fetch-Site', 'same-origin')->post('/admin/login', [
             'email' => 'admin@mahmuttuysuz.net',
             'password' => 'password123',
+            '_hp_timestamp' => BotProtectionService::generateTimestampToken(time() - 5),
         ]);
 
         $response->assertRedirect(route('admin.profile.edit'));

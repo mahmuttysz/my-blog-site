@@ -7,6 +7,7 @@ use App\Models\BlogComment;
 use App\Models\Contact;
 use App\Models\MailboxMessage;
 use App\Models\SiteSetting;
+use App\Services\BotProtectionService;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -73,6 +74,7 @@ class HandleInertiaRequests extends Middleware
                 'enabled' => (bool) config('services.turnstile.enabled', false),
                 'site_key' => (string) config('services.turnstile.site_key'),
             ],
+            'hpTimestamp' => fn () => BotProtectionService::generateTimestampToken(),
             ...($isAdminRequest ? ['adminPrefix' => $adminPrefix] : []),
             'privacyActive' => fn () => SiteSetting::privacyContent()['active'],
             'dbHealth' => function () {
