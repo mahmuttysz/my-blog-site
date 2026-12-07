@@ -79,7 +79,7 @@ class MailSetting extends Model
             'mail.mailers.smtp.scheme' => $scheme,
             'mail.mailers.smtp.encryption' => ($this->encryption === 'none' || empty($this->encryption)) ? null : $this->encryption,
             'mail.mailers.smtp.username' => $sender?->email ?? config('mail.mailers.smtp.username'),
-            'mail.mailers.smtp.password' => $sender?->password ?? config('mail.mailers.smtp.password'),
+            'mail.mailers.smtp.password' => $sender?->decryptedPassword() ?? config('mail.mailers.smtp.password'),
             'mail.mailers.smtp.verify_peer' => $verifyPeer,
             'mail.mailers.smtp.auto_tls' => $this->encryption !== 'none',
             'mail.from.address' => $sender?->email ?: config('mail.from.address'),

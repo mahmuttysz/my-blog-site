@@ -2,6 +2,7 @@
 
 namespace App\Mail;
 
+use App\Mail\Concerns\AppliesDynamicMailSettings;
 use App\Models\Contact;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -13,7 +14,7 @@ use Illuminate\Queue\SerializesModels;
 
 class ContactAutoReplyMail extends Mailable implements ShouldQueue
 {
-    use Queueable, SerializesModels;
+    use AppliesDynamicMailSettings, Queueable, SerializesModels;
 
     public int $tries = 3;
 
