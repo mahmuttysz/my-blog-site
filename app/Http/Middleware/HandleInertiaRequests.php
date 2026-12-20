@@ -77,6 +77,21 @@ class HandleInertiaRequests extends Middleware
             'hpTimestamp' => fn () => BotProtectionService::generateTimestampToken(),
             ...($isAdminRequest ? ['adminPrefix' => $adminPrefix] : []),
             'privacyActive' => fn () => SiteSetting::privacyContent()['active'],
+            'analytics' => function () use ($request, $user, $isAdminRequest): array {
+                $id = (string) config('services.analytics.measurement_id');
+                $configured = app()->isProduction()
+                    && filter_var(config('services.analytics.enabled'), FILTER_VALIDATE_BOOLEAN)
+                    && preg_match('/^G-[A-Z0-9]+$/D', $id) === 1
+                    && SiteSetting::privacyContent()['active'];
+                $enabled = $configured && ! $user && ! $isAdminRequest
+                    && $request->routeIs('portfolio.home', 'portfolio.blogs', 'portfolio.blog', 'portfolio.privacy', 'portfolio.privacy.en');
+
+                return [
+                    'enabled' => $enabled,
+                    'measurementId' => $enabled ? $id : null,
+                    'notice' => $configured && ! $isAdminRequest,
+                ];
+            },
             'dbHealth' => function () {
                 $driver = DB::connection()->getDriverName();
                 $label = match ($driver) {

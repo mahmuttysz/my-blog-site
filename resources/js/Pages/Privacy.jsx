@@ -1,5 +1,6 @@
+import { trackEvent } from '../utils/analytics';
 import React from 'react';
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
 import Navbar from '../Components/Navbar';
 import Footer from '../Components/Footer';
@@ -39,6 +40,7 @@ export default function Privacy({
     updatedAt = null,
     initialLang = 'tr',
 }) {
+    const { analytics } = usePage().props;
     const lang = initialLang === 'en' ? 'en' : 'tr';
     const isTr = lang === 'tr';
     const name = profile?.name || 'Mahmut Tüysüz';
@@ -50,6 +52,7 @@ export default function Privacy({
         if (next === lang) {
             return;
         }
+        trackEvent('language_change', { language: next });
         router.visit(next === 'en' ? '/privacy' : '/gizlilik');
     };
 
@@ -120,6 +123,15 @@ export default function Privacy({
                         </div>
                     )}
 
+                    {analytics?.notice && (
+                        <section className="mt-8 flex flex-col gap-3">
+                            <h2 className="text-lg font-semibold text-site-text">{isTr ? 'Google Analytics ve analitik çerezler' : 'Google Analytics and analytics cookies'}</h2>
+                            <p className="text-sm sm:text-base leading-relaxed text-site-text/90">
+                                {isTr ? 'Onayınız varsa Google Analytics 4, sayfa ziyaretleri, tarayıcı ve cihaz bilgileri, yaklaşık konum ve içerik etkileşimleri hakkında istatistik oluşturur. Google tarafından işlenen veriler yurt dışında işlenebilir. _ga ve _ga_* çerezleri en fazla 180 gün için yapılandırılmıştır. Tercihinizi sayfanın altındaki Çerez tercihleri bağlantısından değiştirebilirsiniz. Reklam kişiselleştirmesi kapalıdır.' : 'With your consent, Google Analytics 4 produces statistics about page visits, browser and device information, approximate location and content interactions. Google may process data outside your country. The _ga and _ga_* cookies are configured for up to 180 days. Change your choice via Cookie preferences in the footer. Advertising personalization is disabled.'}
+                            </p>
+                            <a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener noreferrer" className="text-sm text-site-accent underline">{isTr ? 'Google verileri nasıl kullanır?' : 'How Google uses data'}</a>
+                        </section>
+                    )}
                     <p className="text-sm text-site-muted mt-8">
                         <a
                             href={`mailto:${email}`}

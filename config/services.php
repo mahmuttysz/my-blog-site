@@ -35,6 +35,11 @@ return [
         ],
     ],
 
+    'analytics' => [
+        'enabled' => env('GA4_ENABLED', false),
+        'measurement_id' => env('GA4_MEASUREMENT_ID', ''),
+    ],
+
     'turnstile' => [
         'site_key' => env('APP_ENV', 'production') === 'local'
             ? env('TURNSTILE_TEST_SITE_KEY', '1x00000000000000000000AA')
