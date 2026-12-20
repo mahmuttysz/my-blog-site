@@ -3,7 +3,7 @@ import { Mail, ArrowDown, ExternalLink } from 'lucide-react';
 import { GithubIcon, LinkedinIcon, WhatsappIcon } from './Icons';
 import SocialIcon from './SocialIcon';
 
-export default function Hero({ profile, lang, socials = [], branding = {} }) {
+export default function Hero({ profile, lang, socials = [], branding = {}, heroImage = {} }) {
     const isTr = lang === 'tr';
     const hasBanner = Boolean(branding?.banner_url);
 
@@ -13,7 +13,12 @@ export default function Hero({ profile, lang, socials = [], branding = {} }) {
             {hasBanner ? (
                 <div className="absolute inset-0 w-full h-full overflow-hidden pointer-events-none">
                     <img
-                        src={branding.banner_url}
+                        src={heroImage.src || branding.banner_url}
+                        srcSet={heroImage.srcSet || undefined}
+                        sizes={heroImage.srcSet ? '100vw' : undefined}
+                        loading="eager"
+                        fetchPriority="high"
+                        decoding="async"
                         alt={branding.site_title || profile?.name || 'Hero Banner'}
                         className="w-full h-full object-cover object-center"
                     />

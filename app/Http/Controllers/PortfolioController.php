@@ -15,6 +15,8 @@ use App\Models\Project;
 use App\Models\SiteSetting;
 use App\Models\SocialLink;
 use App\Services\BotProtectionService;
+use App\Services\HeroImage;
+use App\Services\PublicSeo;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -40,7 +42,7 @@ class PortfolioController extends Controller
         $socials = SocialLink::active()->orderBy('sort_order')->get();
         $branding = SiteSetting::get('branding', []);
 
-        return Inertia::render('Home', [
+        return $this->renderPublic('Home', [
             'profile' => $profile,
             'skills' => $skills,
             'projects' => $projects,
@@ -48,6 +50,8 @@ class PortfolioController extends Controller
             'blogs' => $blogs,
             'socials' => $socials,
             'branding' => $branding,
+            'initialLang' => $request->query('lang') === 'en' ? 'en' : 'tr',
+            'heroImage' => HeroImage::sources($branding['banner_url'] ?? ''),
         ]);
     }
 
@@ -101,7 +105,7 @@ class PortfolioController extends Controller
             ->unique()
             ->values();
 
-        return Inertia::render('Blogs', [
+        return $this->renderPublic('Blogs', [
             'profile' => $profile,
             'blogs' => $blogs,
             'allTags' => $allTags,
@@ -138,7 +142,7 @@ class PortfolioController extends Controller
         $stored = SiteSetting::query()->where('key', 'privacy_content')->first();
         $content = trim($isEnglish ? $privacy['en'] : $privacy['tr']);
 
-        return Inertia::render('Privacy', [
+        return $this->renderPublic('Privacy', [
             'profile' => SiteSetting::get('profile', []),
             'socials' => SocialLink::active()->orderBy('sort_order')->get(),
             'branding' => SiteSetting::get('branding', []),
@@ -270,7 +274,7 @@ class PortfolioController extends Controller
             ->with(['approvedComments' => fn ($q) => $q->orderBy('created_at', 'desc')])
             ->firstOrFail();
 
-        $isEnSlug = ! empty($blog->slug_en) && $slug === $blog->slug_en;
+        $isEnSlug = ! empty($blog->slug_en) && $blog->slug_en !== $blog->slug && $slug === $blog->slug_en;
         $currentLang = $request->query('lang', $isEnSlug ? 'en' : 'tr');
         if (! in_array($currentLang, ['tr', 'en'])) {
             $currentLang = $isEnSlug ? 'en' : 'tr';
@@ -290,7 +294,7 @@ class PortfolioController extends Controller
             'lang' => $currentLang,
         ]);
 
-        return Inertia::render('BlogDetail', [
+        return $this->renderPublic('BlogDetail', [
             'blog' => $blog,
             'comments' => $blog->approvedComments,
             'isLiked' => $isLiked,
@@ -419,5 +423,17 @@ class PortfolioController extends Controller
             'socials' => SocialLink::active()->orderBy('sort_order')->get(),
             'branding' => SiteSetting::get('branding', []),
         ]);
+    }
+
+    /**
+     * Share SEO metadata across HTML and subsequent Inertia navigation.
+     *
+     * @param  array<string, mixed>  $props
+     */
+    private function renderPublic(string $component, array $props): Response
+    {
+        $props['head'] = PublicSeo::head($component, $props);
+
+        return Inertia::render($component, $props);
     }
 }

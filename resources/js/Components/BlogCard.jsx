@@ -7,7 +7,7 @@ export default function BlogCard({ blog, lang }) {
     const isTr = lang === 'tr';
     const blogHref = isTr
         ? `/blog/${blog.slug}`
-        : `/blog/${blog.slug_en || blog.slug}?lang=en`;
+        : `/blog/${blog.slug_en || blog.slug}${(!blog.slug_en || blog.slug_en === blog.slug) ? '?lang=en' : ''}`;
 
     return (
         <article className="p-6 rounded-xl border border-site-border bg-site-card hover:border-site-accent transition-all duration-200 flex flex-col justify-between group hover:-translate-y-1 hover:shadow-xl hover:shadow-cyan-950/20 overflow-hidden">
@@ -20,6 +20,8 @@ export default function BlogCard({ blog, lang }) {
                     >
                         <img
                             src={blog.cover_image}
+                            loading="lazy"
+                            decoding="async"
                             alt={isTr ? blog.title_tr : blog.title_en}
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                             onError={(e) => {

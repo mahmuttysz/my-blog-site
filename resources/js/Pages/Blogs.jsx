@@ -1,6 +1,6 @@
 import { trackEvent } from '../utils/analytics';
 import React, { useEffect, useRef, useState } from 'react';
-import { Head, Link, router } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { ArrowLeft, Search, BookOpen, ChevronLeft, ChevronRight } from 'lucide-react';
 import Navbar from '../Components/Navbar';
 import BlogCard from '../Components/BlogCard';
@@ -12,10 +12,9 @@ export default function Blogs({
     allTags = [],
     filters = {},
     socials = [],
-    branding = {},
     initialLang = 'tr',
 }) {
-    const [lang, setLang] = useState(initialLang);
+    const lang = initialLang;
     const [searchQuery, setSearchQuery] = useState(filters.search || '');
     const [selectedTags, setSelectedTags] = useState(Array.isArray(filters.tags) ? filters.tags : []);
     const isFirstRender = useRef(true);
@@ -25,12 +24,6 @@ export default function Blogs({
     const currentPage = blogs?.current_page || 1;
     const lastPage = blogs?.last_page || 1;
     const total = blogs?.total ?? items.length;
-
-    const pageTitle = `Blog | ${profile?.name || 'Mahmut Tüysüz'}`;
-
-    const metaDescription = isTr
-        ? 'Yazılım geliştirme, DevOps, Laravel, React, Docker ve bulut mimarileri üzerine teknik makaleler.'
-        : 'Technical articles on software engineering, DevOps, Laravel, React, Docker, and cloud architectures.';
 
     const applyFilters = (nextSearch, nextTags) => {
         const params = {};
@@ -101,25 +94,21 @@ export default function Blogs({
 
     return (
         <div className="min-h-screen flex flex-col bg-site-bg text-site-text font-sans antialiased">
-            <Head>
-                <title>{pageTitle}</title>
-                <meta name="description" content={metaDescription} />
-                <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
-                <link rel="canonical" href="/blog" />
-                <link rel="alternate" href="/blog" hrefLang="tr" />
-                <link rel="alternate" href="/blog?lang=en" hrefLang="en" />
-                <link rel="alternate" href="/blog" hrefLang="x-default" />
-                {branding?.banner_url && <meta property="og:image" content={branding.banner_url} />}
-            </Head>
-
-            <Navbar lang={lang} setLang={(next) => { if (next !== lang) { setLang(next); trackEvent('language_change', { language: next }); } }} />
+            <Navbar lang={lang} setLang={(next) => {
+                if (next === lang) return;
+                trackEvent('language_change', { language: next });
+                const params = new URLSearchParams(buildPageUrl(currentPage).split('?')[1] || '');
+                if (next === 'en') params.set('lang', 'en');
+                else params.delete('lang');
+                router.get('/blog', Object.fromEntries(params), { preserveScroll: true, preserveState: true });
+            }} />
 
             <main className="flex-1 py-10 sm:py-14">
                 <div className="max-w-4xl mx-auto px-4 sm:px-6">
                     {/* Back to Home */}
                     <div className="mb-6">
                         <Link
-                            href="/"
+                            href={isTr ? '/' : '/?lang=en'}
                             className="inline-flex items-center gap-1.5 text-xs font-mono text-site-muted hover:text-site-accent transition-colors"
                         >
                             <ArrowLeft className="w-4 h-4" />

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\SiteSetting;
+use App\Services\HeroImage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -245,6 +246,8 @@ class SettingController extends Controller
             $path = $request->file('banner_file')->store('uploads/branding', 'public');
             $branding['banner_url'] = Storage::url($path);
         }
+
+        HeroImage::prepare($branding['banner_url'] ?? '');
 
         SiteSetting::updateOrCreate(
             ['key' => 'branding'],

@@ -245,6 +245,7 @@ export default function ContactSection({ profile, lang, socials = [] }) {
 
                             {/* Turnstile / Bot Verification Widget */}
                             <TurnstileWidget
+                                deferUntilVisible
                                 onVerify={(token) => setData('turnstile_token', token)}
                             />
 

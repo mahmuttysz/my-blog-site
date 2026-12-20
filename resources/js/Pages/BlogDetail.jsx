@@ -1,6 +1,6 @@
 import { getAnalyticsConsent, trackEvent } from '../utils/analytics';
 import React, { useState, useEffect } from 'react';
-import { Head, Link, useForm, usePage, router } from '@inertiajs/react';
+import { Link, useForm, usePage, router } from '@inertiajs/react';
 import {
     ArrowLeft,
     Clock,
@@ -23,15 +23,7 @@ import { ShieldAlert } from 'lucide-react';
 
 export default function BlogDetail({ blog, comments = [], isLiked = false, recentBlogs, profile, initialLang = 'tr' }) {
     const { hpTimestamp = '' } = usePage().props;
-    const [lang, setLang] = useState(() => {
-        if (typeof window !== 'undefined') {
-            const params = new URLSearchParams(window.location.search);
-            const queryLang = params.get('lang');
-            if (queryLang === 'en' || queryLang === 'tr') return queryLang;
-            if (blog.slug_en && window.location.pathname.includes(blog.slug_en)) return 'en';
-        }
-        return initialLang || 'tr';
-    });
+    const lang = initialLang;
     const [likeProcessing, setLikeProcessing] = useState(false);
     const [commentSuccessMsg, setCommentSuccessMsg] = useState(null);
 
@@ -52,9 +44,7 @@ export default function BlogDetail({ blog, comments = [], isLiked = false, recen
     const title = isTr ? blog.title_tr : (blog.title_en || blog.title_tr);
     const summary = isTr ? blog.summary_tr : (blog.summary_en || blog.summary_tr);
     const tagList = Array.isArray(blog.tags) ? blog.tags : [];
-    const tagsString = tagList.join(', ');
     const activeSlug = isTr ? blog.slug : (blog.slug_en || blog.slug);
-    const canonicalUrl = `/blog/${activeSlug}`;
 
     useEffect(() => {
         const article = document.querySelector('[itemprop="articleBody"]');
@@ -74,10 +64,9 @@ export default function BlogDetail({ blog, comments = [], isLiked = false, recen
 
     const handleLanguageChange = (newLang) => {
         if (newLang === lang) return;
-        setLang(newLang);
         trackEvent('language_change', { language: newLang });
         const targetSlug = newLang === 'en' ? (blog.slug_en || blog.slug) : blog.slug;
-        const targetUrl = `/blog/${targetSlug}?lang=${newLang}`;
+        const targetUrl = `/blog/${targetSlug}${newLang === 'en' && targetSlug === blog.slug ? '?lang=en' : ''}`;
         router.visit(targetUrl, {
             preserveScroll: true,
             preserveState: true,
@@ -117,48 +106,12 @@ export default function BlogDetail({ blog, comments = [], isLiked = false, recen
 
     return (
         <div className="min-h-screen flex flex-col bg-site-bg text-site-text font-sans antialiased">
-            <Head>
-                <title>{`${title} | Mahmut Tüysüz`}</title>
-                <meta name="description" content={summary} />
-                <meta name="keywords" content={tagsString} />
-                <meta name="author" content="Mahmut Tüysüz" />
-                <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
-                <meta name="googlebot" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1" />
-                <meta name="bingbot" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1" />
-                <meta name="yandex" content="index, follow" />
-                <link rel="canonical" href={canonicalUrl} />
-                <link rel="alternate" href={`/blog/${blog.slug}`} hrefLang="tr" />
-                <link rel="alternate" href={`/blog/${blog.slug_en || blog.slug}`} hrefLang="en" />
-                <link rel="alternate" href={`/blog/${blog.slug}`} hrefLang="x-default" />
-                <meta property="og:type" content="article" />
-                <meta property="og:site_name" content="Mahmut Tüysüz" />
-                <meta property="og:title" content={`${title} | Mahmut Tüysüz`} />
-                <meta property="og:description" content={summary} />
-                <meta property="og:url" content={canonicalUrl} />
-                <meta property="og:locale" content={isTr ? 'tr_TR' : 'en_US'} />
-                <meta property="article:published_time" content={blog.published_date} />
-                <meta property="article:author" content="Mahmut Tüysüz" />
-                <meta property="article:section" content="Technology" />
-                {blog.cover_image && (
-                    <>
-                        <meta property="og:image" content={blog.cover_image} />
-                        <meta name="twitter:image" content={blog.cover_image} />
-                    </>
-                )}
-                {tagList.map((tag, idx) => (
-                    <meta key={idx} property="article:tag" content={tag} />
-                ))}
-                <meta name="twitter:card" content="summary_large_image" />
-                <meta name="twitter:title" content={`${title} | Mahmut Tüysüz`} />
-                <meta name="twitter:description" content={summary} />
-            </Head>
-
             {/* Header / Nav */}
             <header className="sticky top-0 z-50 backdrop-blur-md bg-site-bg/90 border-b border-site-border">
                 <div className="max-w-4xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2 sm:gap-3 min-w-0">
                         <Link
-                            href="/"
+                            href={isTr ? '/' : '/?lang=en'}
                             className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-mono font-medium text-site-muted hover:text-site-accent transition-colors shrink-0"
                         >
                             <ArrowLeft className="w-4 h-4" />
@@ -242,6 +195,8 @@ export default function BlogDetail({ blog, comments = [], isLiked = false, recen
                         <div className="mb-8 rounded-2xl overflow-hidden border border-site-border bg-slate-950 shadow-2xl">
                             <img
                                 src={blog.cover_image}
+                                loading="eager"
+                                decoding="async"
                                 alt={title}
                                 itemProp="image"
                                 className="w-full max-h-96 object-cover"
@@ -453,6 +408,7 @@ export default function BlogDetail({ blog, comments = [], isLiked = false, recen
 
                             {/* Turnstile / Bot Verification Widget */}
                             <TurnstileWidget
+                                deferUntilVisible
                                 onVerify={(token) => setData('turnstile_token', token)}
                             />
 
@@ -510,7 +466,7 @@ export default function BlogDetail({ blog, comments = [], isLiked = false, recen
                             {recentBlogs.map((item) => (
                                 <Link
                                     key={item.id}
-                                    href={isTr ? `/blog/${item.slug}` : `/blog/${item.slug_en || item.slug}?lang=en`}
+                                    href={isTr ? `/blog/${item.slug}` : `/blog/${item.slug_en || item.slug}${(!item.slug_en || item.slug_en === item.slug) ? '?lang=en' : ''}`}
                                     className="p-4 rounded-lg border border-site-border bg-site-card hover:border-site-accent transition-all group"
                                 >
                                     <div className="text-xs font-mono text-site-muted mb-1">
