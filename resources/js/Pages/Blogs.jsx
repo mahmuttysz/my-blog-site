@@ -1,3 +1,4 @@
+import { trackEvent } from '../utils/analytics';
 import React, { useEffect, useRef, useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import { ArrowLeft, Search, BookOpen, ChevronLeft, ChevronRight } from 'lucide-react';
@@ -46,6 +47,10 @@ export default function Blogs({
             preserveState: true,
             preserveScroll: true,
             replace: true,
+            onSuccess: (page) => {
+                if (nextSearch.trim()) trackEvent('blog_search', { result_count: page.props.blogs?.total });
+                if (nextTags.length) trackEvent('tag_filter', { tag_count: nextTags.length });
+            },
         });
     };
 
@@ -107,7 +112,7 @@ export default function Blogs({
                 {branding?.banner_url && <meta property="og:image" content={branding.banner_url} />}
             </Head>
 
-            <Navbar lang={lang} setLang={setLang} />
+            <Navbar lang={lang} setLang={(next) => { if (next !== lang) { setLang(next); trackEvent('language_change', { language: next }); } }} />
 
             <main className="flex-1 py-10 sm:py-14">
                 <div className="max-w-4xl mx-auto px-4 sm:px-6">

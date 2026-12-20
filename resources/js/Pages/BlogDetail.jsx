@@ -1,3 +1,4 @@
+import { getAnalyticsConsent, trackEvent } from '../utils/analytics';
 import React, { useState, useEffect } from 'react';
 import { Head, Link, useForm, usePage, router } from '@inertiajs/react';
 import {
@@ -55,9 +56,26 @@ export default function BlogDetail({ blog, comments = [], isLiked = false, recen
     const activeSlug = isTr ? blog.slug : (blog.slug_en || blog.slug);
     const canonicalUrl = `/blog/${activeSlug}`;
 
+    useEffect(() => {
+        const article = document.querySelector('[itemprop="articleBody"]');
+        if (!article) return;
+        let activeSeconds = 0;
+        let completed = false;
+        const timer = setInterval(() => {
+            if (getAnalyticsConsent() !== 'granted' || document.visibilityState !== 'visible' || !document.hasFocus()) { activeSeconds = 0; return; }
+            activeSeconds++;
+            if (!completed && activeSeconds >= 30 && article.getBoundingClientRect().bottom <= window.innerHeight
+                && article.getBoundingClientRect().bottom >= 0) {
+                completed = trackEvent('article_read_complete', { blog_id: blog.id, language: lang });
+            }
+        }, 1000);
+        return () => clearInterval(timer);
+    }, [blog.id, lang]);
+
     const handleLanguageChange = (newLang) => {
         if (newLang === lang) return;
         setLang(newLang);
+        trackEvent('language_change', { language: newLang });
         const targetSlug = newLang === 'en' ? (blog.slug_en || blog.slug) : blog.slug;
         const targetUrl = `/blog/${targetSlug}?lang=${newLang}`;
         router.visit(targetUrl, {
@@ -74,6 +92,9 @@ export default function BlogDetail({ blog, comments = [], isLiked = false, recen
         router.post(`/blog/${activeSlug}/like`, {}, {
             preserveScroll: true,
             only: ['blog', 'isLiked'],
+            onSuccess: (page) => {
+                if (Boolean(page.props.isLiked) !== liked) trackEvent(page.props.isLiked ? 'blog_like' : 'blog_unlike', { blog_id: blog.id, language: lang });
+            },
             onFinish: () => setLikeProcessing(false),
         });
     };
@@ -83,6 +104,7 @@ export default function BlogDetail({ blog, comments = [], isLiked = false, recen
         post(`/blog/${blog.slug}/comment`, {
             preserveScroll: true,
             onSuccess: () => {
+                trackEvent('comment_submit', { blog_id: blog.id, language: lang });
                 reset();
                 setCommentSuccessMsg(
                     isTr

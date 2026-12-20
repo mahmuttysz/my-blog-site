@@ -1,3 +1,4 @@
+import { trackEvent } from '../utils/analytics';
 import React, { useState } from 'react';
 import { useForm, usePage } from '@inertiajs/react';
 import { Send, CheckCircle2, Mail, Loader2, ShieldAlert } from 'lucide-react';
@@ -30,6 +31,7 @@ export default function ContactSection({ profile, lang, socials = [] }) {
         post('/contact', {
             preserveScroll: true,
             onSuccess: () => {
+                trackEvent('generate_lead', { language: lang });
                 reset();
                 setStatusMsg(
                     isTr

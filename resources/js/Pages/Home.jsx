@@ -1,3 +1,4 @@
+import { trackEvent } from '../utils/analytics';
 import React, { useState } from 'react';
 import { Head } from '@inertiajs/react';
 import Navbar from '../Components/Navbar';
@@ -54,7 +55,7 @@ export default function Home({ profile, skills, projects, experiences, blogs, so
             </Head>
 
             {/* Navigation Bar */}
-            <Navbar lang={lang} setLang={setLang} />
+            <Navbar lang={lang} setLang={(next) => { if (next !== lang) { setLang(next); trackEvent('language_change', { language: next }); } }} />
 
             {/* Main Content Sections */}
             <main className="flex-1">

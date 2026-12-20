@@ -1,3 +1,4 @@
+import { trackEvent } from '../utils/analytics';
 import React, { useState } from 'react';
 import { ExternalLink, FolderGit2 } from 'lucide-react';
 import { GithubIcon } from './Icons';
@@ -63,6 +64,8 @@ export default function Projects({ projects, lang }) {
                                         {project.github_url && (
                                             <a
                                                 href={project.github_url}
+                                                data-analytics-project="true"
+                                                onClick={() => trackEvent('project_github_click', { project_id: project.id })}
                                                 target="_blank"
                                                 rel="noopener noreferrer"
                                                 aria-label="GitHub Repository"
@@ -74,6 +77,8 @@ export default function Projects({ projects, lang }) {
                                         {project.live_url && (
                                             <a
                                                 href={project.live_url}
+                                                data-analytics-project="true"
+                                                onClick={() => trackEvent('project_demo_click', { project_id: project.id })}
                                                 target="_blank"
                                                 rel="noopener noreferrer"
                                                 aria-label="Live Demo"

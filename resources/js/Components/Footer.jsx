@@ -3,6 +3,7 @@ import { Link, usePage } from '@inertiajs/react';
 import { ArrowUp, Smartphone } from 'lucide-react';
 import SocialIcon from './SocialIcon';
 import PwaInstallPrompt from './PwaInstallPrompt';
+import CookieConsent from './CookieConsent';
 
 export default function Footer({ profile, lang, socials = [] }) {
     const { dbHealth, privacyActive = true } = usePage().props;
@@ -30,6 +31,7 @@ export default function Footer({ profile, lang, socials = [] }) {
                             {isTr ? 'Gizlilik' : 'Privacy'}
                         </Link>
                     )}
+                    <CookieConsent lang={lang} />
                 </div>
 
                 <div className="flex items-center gap-4">
