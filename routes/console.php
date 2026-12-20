@@ -1,5 +1,7 @@
 <?php
 
+use App\Models\SiteSetting;
+use App\Services\HeroImage;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -15,3 +17,8 @@ Schedule::command('mailbox:sync')
 Schedule::command('logs:prune --days=60')
     ->dailyAt('03:30')
     ->withoutOverlapping();
+
+Artisan::command('branding:optimize', function () {
+    $branding = SiteSetting::get('branding', []);
+    HeroImage::prepare($branding['banner_url'] ?? '');
+})->purpose('Prepare responsive WebP variants of the current hero banner');

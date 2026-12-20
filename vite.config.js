@@ -12,6 +12,19 @@ export default defineConfig({
         react(),
         tailwindcss(),
     ],
+    build: {
+        rolldownOptions: {
+            output: {
+                codeSplitting: {
+                    groups: [
+                        { name: 'react-vendor', test: /node_modules\/(react|react-dom|scheduler)\// },
+                        { name: 'inertia-vendor', test: /node_modules\/@inertiajs\// },
+                        { name: 'http-vendor', test: /node_modules\/axios\// },
+                    ],
+                },
+            },
+        },
+    },
     resolve: {
         alias: {
             '@': '/resources/js',

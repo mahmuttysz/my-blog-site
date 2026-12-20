@@ -84,6 +84,12 @@ if [ "$SEED_DATABASE" = "true" ]; then
     php artisan db:seed --class=PortfolioSeeder --force
 fi
 
+# Prepare derivatives for branding assets uploaded before this release.
+# An unavailable/corrupt banner must not prevent startup.
+if [ "${1:-}" = "php-fpm" ]; then
+    php artisan branding:optimize --no-interaction || echo "Uyari: Banner optimizasyonu tamamlanamadi."
+fi
+
 # Optimize application
 if [ "$APP_ENV" = "production" ]; then
     echo "Production optimizasyonlari yapiliyor..."

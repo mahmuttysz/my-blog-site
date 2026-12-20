@@ -1,15 +1,32 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { usePage } from '@inertiajs/react';
 
-export default function TurnstileWidget({ onVerify, onError }) {
+export default function TurnstileWidget({ onVerify, onError, deferUntilVisible = false }) {
     const { turnstile } = usePage().props;
     const containerRef = useRef(null);
     const widgetIdRef = useRef(null);
+    const [visible, setVisible] = useState(!deferUntilVisible);
 
     const isEnabled = turnstile?.enabled && !!turnstile?.site_key;
 
     useEffect(() => {
-        if (!isEnabled || !containerRef.current) return;
+        if (!isEnabled || visible || !containerRef.current) return;
+        if (!('IntersectionObserver' in window)) {
+            setVisible(true);
+            return;
+        }
+        const observer = new IntersectionObserver(([entry]) => {
+            if (entry.isIntersecting) {
+                setVisible(true);
+                observer.disconnect();
+            }
+        }, { rootMargin: '300px' });
+        observer.observe(containerRef.current);
+        return () => observer.disconnect();
+    }, [isEnabled, visible]);
+
+    useEffect(() => {
+        if (!isEnabled || !visible || !containerRef.current) return;
 
         let cancelled = false;
         const scriptId = 'cf-turnstile-script';
@@ -73,7 +90,7 @@ export default function TurnstileWidget({ onVerify, onError }) {
                 widgetIdRef.current = null;
             }
         };
-    }, [isEnabled, turnstile?.site_key]);
+    }, [isEnabled, visible, turnstile?.site_key]);
 
     if (!isEnabled) {
         return null;
@@ -81,7 +98,7 @@ export default function TurnstileWidget({ onVerify, onError }) {
 
     return (
         <div className="pt-2">
-            <div ref={containerRef} className="cf-turnstile my-2" />
+            <div ref={containerRef} className={`cf-turnstile my-2${deferUntilVisible ? ' min-h-[65px]' : ''}`} />
         </div>
     );
 }

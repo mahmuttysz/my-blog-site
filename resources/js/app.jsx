@@ -6,13 +6,17 @@ import { initializeAnalytics } from './utils/analytics';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import { createRoot } from 'react-dom/client';
 
-const appName = window.document.getElementsByTagName('title')[0]?.innerText || 'Mahmut Tüysüz';
-
 createInertiaApp({
-    title: (title) => title ? `${title} | Mahmut Tüysüz` : 'Mahmut Tüysüz | Kıdemli Yazılım Geliştirme & DevOps Uzmanı',
+    title: (title) => title ? (title.includes(' | ') ? title : `${title} | Mahmut Tüysüz`) : 'Mahmut Tüysüz | Kıdemli Yazılım Geliştirme & DevOps Uzmanı',
+    serverHead: true,
     resolve: (name) => resolvePageComponent(`./Pages/${name}.jsx`, import.meta.glob('./Pages/**/*.jsx')),
     setup({ el, App, props }) {
         initializeAnalytics(router, props.initialPage);
+        const setPageLanguage = (page) => {
+            document.documentElement.lang = page.props.initialLang === 'en' ? 'en' : 'tr';
+        };
+        setPageLanguage(props.initialPage);
+        router.on('navigate', (event) => setPageLanguage(event.detail.page));
         const root = createRoot(el);
         root.render(<App {...props} />);
     },

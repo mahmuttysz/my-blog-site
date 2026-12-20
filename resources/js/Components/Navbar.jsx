@@ -23,7 +23,7 @@ export default function Navbar({ lang, setLang }) {
             element.scrollIntoView({ behavior: 'smooth' });
             return;
         }
-        router.visit(href === '#hero' ? '/' : `/${href}`);
+        router.visit(`${lang === 'en' ? '/?lang=en' : '/'}${href === '#hero' ? '' : href}`);
     };
 
     return (

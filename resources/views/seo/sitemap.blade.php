@@ -56,12 +56,22 @@
         <xhtml:link rel="alternate" hreflang="x-default" href="{{ url('/blog') }}"/>
     </url>
 
+    <url>
+        <loc>{{ url('/blog?lang=en') }}</loc>
+        <lastmod>{{ $latestDate }}</lastmod>
+        <changefreq>daily</changefreq>
+        <priority>0.9</priority>
+        <xhtml:link rel="alternate" hreflang="tr" href="{{ url('/blog') }}"/>
+        <xhtml:link rel="alternate" hreflang="en" href="{{ url('/blog?lang=en') }}"/>
+        <xhtml:link rel="alternate" hreflang="x-default" href="{{ url('/blog') }}"/>
+    </url>
+
     <!-- Articles / Blogs (Turkish & English with dedicated slugs) -->
     @foreach ($blogs as $blog)
         @php
             $trUrl = url('/blog/' . $blog->slug);
             $enSlug = ! empty($blog->slug_en) ? $blog->slug_en : $blog->slug;
-            $enUrl = url('/blog/' . $enSlug);
+            $enUrl = url('/blog/' . $enSlug . ($enSlug === $blog->slug ? '?lang=en' : ''));
             $lastmod = $blog->updated_at ? $blog->updated_at->toIso8601String() : \Carbon\Carbon::parse($blog->published_date)->toIso8601String();
         @endphp
         <!-- Turkish Version -->
@@ -76,7 +86,7 @@
         </url>
 
         <!-- English Version with English slug -->
-        @if (! empty($blog->slug_en) && $blog->slug_en !== $blog->slug)
+        @if ($enUrl !== $trUrl)
         <url>
             <loc>{{ $enUrl }}</loc>
             <lastmod>{{ $lastmod }}</lastmod>

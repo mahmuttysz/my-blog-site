@@ -5,8 +5,12 @@ namespace Tests\Feature;
 use App\Models\Blog;
 use App\Models\SiteSetting;
 use App\Models\User;
+use App\Services\HeroImage;
 use Database\Seeders\PortfolioSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Inertia\Inertia;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -319,5 +323,86 @@ class SeoAndDynamicAdminTest extends TestCase
         $robots->assertSee('Disallow: /gizlilik');
         $robots->assertSee('Disallow: /privacy');
         $robots->assertDontSee('Allow: /gizlilik');
+    }
+
+    public function test_english_home_has_self_canonical_and_same_inertia_head(): void
+    {
+        $response = $this->get('/?lang=en');
+
+        $response->assertOk();
+        $response->assertSee('<html lang="en"', false);
+        $response->assertSee('rel="canonical" href="'.url('/?lang=en').'"', false);
+        $response->assertSee('rel="alternate" hreflang="tr" href="'.url('/').'"', false);
+        $response->assertInertia(fn (Assert $page) => $page->where('initialLang', 'en'));
+
+        $inertia = $this->get('/?lang=en', [
+            'X-Inertia' => 'true',
+            'X-Inertia-Version' => Inertia::getVersion(),
+        ]);
+        $inertia->assertOk()->assertJsonPath('props.initialLang', 'en');
+        $this->assertContains('<link rel="canonical" href="'.url('/?lang=en').'" data-inertia="canonical">', $inertia->json('props.head'));
+    }
+
+    public function test_paginated_english_blog_has_reciprocal_page_alternates(): void
+    {
+        $response = $this->get('/blog?lang=en&page=2');
+
+        $response->assertOk();
+        $response->assertSee('rel="canonical" href="'.e(url('/blog?lang=en&page=2')).'"', false);
+        $response->assertSee('rel="alternate" hreflang="tr" href="'.url('/blog?page=2').'"', false);
+        $response->assertSee('rel="alternate" hreflang="en" href="'.e(url('/blog?lang=en&page=2')).'"', false);
+    }
+
+    public function test_article_with_shared_slug_has_distinct_english_canonical(): void
+    {
+        $blog = Blog::firstOrFail();
+        $blog->update(['slug_en' => $blog->slug]);
+
+        $response = $this->get('/blog/'.$blog->slug.'?lang=en');
+
+        $response->assertOk();
+        $response->assertSee('rel="canonical" href="'.url('/blog/'.$blog->slug.'?lang=en').'"', false);
+        $response->assertSee('rel="alternate" hreflang="tr" href="'.url('/blog/'.$blog->slug).'"', false);
+        $response->assertInertia(fn (Assert $page) => $page->where('initialLang', 'en'));
+    }
+
+    public function test_home_preloads_the_original_banner_when_derivatives_are_unavailable(): void
+    {
+        $url = 'https://example.com/banner.jpg';
+        SiteSetting::updateOrCreate(['key' => 'branding'], ['value' => ['banner_url' => $url]]);
+
+        $response = $this->get('/');
+
+        $response->assertOk();
+        $response->assertSee('rel="preload" as="image" href="'.$url.'" fetchpriority="high"', false);
+        $response->assertInertia(fn (Assert $page) => $page->where('heroImage.src', $url)->where('heroImage.srcSet', ''));
+        $this->get('/blog')->assertDontSee('rel="preload" as="image"', false);
+    }
+
+    public function test_local_banner_is_optimized_without_removing_the_original(): void
+    {
+        if (! function_exists('imagewebp')) {
+            $this->markTestSkipped('GD WebP support is required.');
+        }
+
+        Storage::fake('public');
+        $disk = Storage::disk('public');
+        $path = $disk->putFileAs('uploads/branding', UploadedFile::fake()->image('banner.jpg', 1400, 800), 'banner.jpg');
+        $url = '/storage/'.$path;
+        SiteSetting::updateOrCreate(['key' => 'branding'], ['value' => ['banner_url' => $url]]);
+
+        HeroImage::prepare($url);
+        $sources = HeroImage::sources($url);
+
+        $disk->assertExists($path);
+        $this->assertStringContainsString(' 768w', $sources['srcSet']);
+        $this->assertStringContainsString(' 1280w', $sources['srcSet']);
+        $this->assertStringContainsString(' 1400w', $sources['srcSet']);
+        $this->assertStringEndsWith('.webp', $sources['src']);
+
+        $response = $this->get('/');
+        $response->assertOk();
+        $response->assertSee('imagesrcset="'.e($sources['srcSet']).'" imagesizes="100vw"', false);
+        $response->assertInertia(fn (Assert $page) => $page->where('heroImage.srcSet', $sources['srcSet']));
     }
 }

@@ -1,6 +1,6 @@
 import { trackEvent } from '../utils/analytics';
 import React from 'react';
-import { Head, Link, router, usePage } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
 import Navbar from '../Components/Navbar';
 import Footer from '../Components/Footer';
@@ -57,19 +57,9 @@ export default function Privacy({
     };
 
     const pageTitle = isTr ? 'Gizlilik' : 'Privacy';
-    const metaDescription = isTr
-        ? 'Bu sitede hangi bilgilerin tutulduğu, ne kadar saklandığı ve silinmesini nasıl isteyeceğiniz.'
-        : 'What this site stores, how long it keeps it, and how to ask for deletion.';
-    const canonical = isTr ? '/gizlilik' : '/privacy';
 
     return (
         <div className="min-h-screen flex flex-col bg-site-bg text-site-text font-sans antialiased">
-            <Head>
-                <title>{pageTitle}</title>
-                <meta name="description" content={metaDescription} />
-                <link rel="canonical" href={canonical} />
-            </Head>
-
             <Navbar lang={lang} setLang={setLang} />
 
             <main className="flex-1 py-10 sm:py-14">
