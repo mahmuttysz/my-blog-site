@@ -57,6 +57,9 @@ export default function Privacy({
     };
 
     const pageTitle = isTr ? 'Gizlilik' : 'Privacy';
+    const introDescription = isTr
+        ? 'Bu sitede hangi bilgilerin tutulduğu, ne kadar saklandığı ve silinmesini nasıl isteyeceğiniz.'
+        : 'What this site stores, how long it keeps it, and how to ask for deletion.';
 
     return (
         <div className="min-h-screen flex flex-col bg-site-bg text-site-text font-sans antialiased">
@@ -79,7 +82,7 @@ export default function Privacy({
                             {pageTitle}
                         </h1>
                         <p className="text-sm text-site-muted mt-2">
-                            {metaDescription}
+                            {introDescription}
                         </p>
                         {updatedOn && (
                             <p className="text-xs font-mono text-site-muted mt-3">

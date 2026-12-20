@@ -20,6 +20,9 @@ export default function Blogs({
     const isFirstRender = useRef(true);
 
     const isTr = lang === 'tr';
+    const introDescription = isTr
+        ? 'Yazılım geliştirme, DevOps, Laravel, React, Docker ve bulut mimarileri üzerine teknik makaleler.'
+        : 'Technical articles on software engineering, DevOps, Laravel, React, Docker, and cloud architectures.';
     const items = blogs?.data || [];
     const currentPage = blogs?.current_page || 1;
     const lastPage = blogs?.last_page || 1;
@@ -123,7 +126,7 @@ export default function Blogs({
                                 Blog
                             </h1>
                             <p className="text-sm text-site-muted mt-2">
-                                {metaDescription}
+                                {introDescription}
                             </p>
                         </div>
                         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-site-border bg-site-card text-xs font-mono text-site-muted">
