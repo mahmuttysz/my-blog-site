@@ -1,110 +1,121 @@
-# Mahmut Tüysüz — Portfolyo ve Yönetim Paneli
+# Mahmut Tüysüz — Portfolio and Admin Panel
 
-Çift dilli (TR / EN) kişisel portfolyo, blog ve yönetim paneli. Ziyaretçi sitesi profil, yetenekler, projeler, deneyim, blog ve iletişim formunu sunar. Panel içerikleri, yorumları, postayı ve yapay zeka ile yazı üretimini yönetir.
+A bilingual (TR / EN) personal portfolio, blog and admin panel. The visitor site presents the profile, skills, projects, experience, blog and contact form. The panel manages content, comments, email and AI-assisted post generation.
 
-## Teknoloji
+## Technology
 
-| Katman | Seçim |
+| Layer | Choice |
 | --- | --- |
-| Backend | PHP 8.4+ (Docker imajı PHP 8.6), Laravel 13 |
-| Arayüz | React 19, Inertia.js 3, Vite, Tailwind CSS 4, Lucide |
-| Veritabanı | Docker’da MariaDB 11.4; yerel `.env.example` SQLite |
-| Kimlik | Oturum tabanlı giriş, rol middleware, şifre sıfırlama |
-| Kuyruk | İletişim postaları kuyrukta gider. Docker `queue` işçisi `database` sürücüsünü kullanır |
+| Backend | PHP 8.4+ (Docker image uses PHP 8.6), Laravel 13 |
+| Frontend | React 19, Inertia.js 3, Vite, Tailwind CSS 4, Lucide |
+| Database | MariaDB 11.4 in Docker; local `.env.example` uses SQLite |
+| Authentication | Session-based login, role middleware, password reset |
+| Queue | Contact emails are queued. The Docker `queue` worker uses the `database` driver |
 
-Yerel tema koyu geliştirici paletidir: zemin, kart ve cyan vurgu. Ziyaretçi ve panel ayrı PWA manifest ve service worker kullanır.
+The site supports light and dark themes with a toggle; dark is the default. The visitor site and the panel use separate PWA manifests and service workers.
 
-## Ziyaretçi sitesi
+## Visitor site
 
-- **Ana sayfa (`/`):** hero, hakkımda, yetenekler, projeler, deneyim zaman çizelgesi, son 4 yazı ve iletişim formu. Dil ana sayfada TR / EN olarak değişir.
-- **Blog (`/blog`):** yayınlanmış yazılar, arama, etiket filtresi ve sayfalama. Yazı detayı (`/blog/{slug}`) Türkçe veya İngilizce slug ile açılır.
-- **Yorum ve beğeni:** yorum onay bekler. Beğeni aynı ziyaretçinin tekrar sayılmaması için IP ile eşlenir. Her iki işlem de hız sınırına tabidir.
-- **İletişim (`POST /contact`):** mesaj panelde saklanır. Posta yapılandırılmışsa bildirim ve otomatik alındı kuyruğa yazılır. Honeypot, çok hızlı gönderim ve isteğe bağlı Cloudflare Turnstile botları keser.
-- **Gizlilik:** `/gizlilik` ve `/privacy`. Metin panelden kapatılırsa her iki adres de gizlenir ve site haritasından düşer.
-- **SEO:** `robots.txt`, `sitemap.xml`, Open Graph ve dil alternatifleri. Yönetim yolları `noindex` başlığı taşır.
-- **JSON:** `GET /api/portfolio` profil verisini döner. İletişim, yorum ve beğeni için aynı kuralları uygulayan `/api/...` uçları vardır.
+- **Home (`/`):** hero, about, skills, projects, experience timeline, the latest 4 posts and the contact form. The language switches between TR and EN on the home page.
+- **Blog (`/blog`):** published posts, search, tag filter and pagination. Post details (`/blog/{slug}`) open with either the Turkish or the English slug.
+- **Comments and likes:** comments wait for approval. Likes are matched to IP addresses so the same visitor is not counted twice. Both actions are rate-limited.
+- **Contact (`POST /contact`):** messages are stored in the panel. If mail is configured, a notification and an automatic acknowledgement are queued. A honeypot, a minimum submission time and optional Cloudflare Turnstile block bots.
+- **Privacy:** `/gizlilik` and `/privacy`. If the text is turned off in the panel, both URLs are hidden and removed from the sitemap.
+- **SEO:** `robots.txt`, `sitemap.xml`, Open Graph tags and language alternates. Admin paths carry a `noindex` header.
+- **JSON:** `GET /api/portfolio` returns the profile data. Contact, comment and like endpoints under `/api/...` follow the same rules.
+- **Analytics:** Google Analytics 4 loads only when `GA4_ENABLED=true` and a measurement ID is set.
 
-## Yönetim paneli
+## Admin panel
 
-Giriş adresi `ADMIN_PREFIX` ile değişir. Varsayılan önek `admin`, yani `/admin/login`.
+The login URL depends on `ADMIN_PREFIX`. The default prefix is `admin`, so the login page is `/admin/login`.
 
-Üç rol vardır:
+There are three roles:
 
-| Rol | Erişim |
+| Role | Access |
 | --- | --- |
-| `editor` | Genel bakış, blog, kendi profili |
-| `admin` | Editörün yetkileri, projeler, deneyimler, sosyal hesaplar, yorum onayı, iletişim mesajları, sistem logları, site ayarları |
-| `superadmin` | Yöneticinin yetkileri, AI sağlayıcıları, e-posta sunucusu, gelen kutusu, kullanıcılar |
+| `editor` | Overview, blog, own profile |
+| `admin` | Editor permissions, projects, experience, social accounts, comment approval, contact messages, system logs, site settings |
+| `superadmin` | Admin permissions, AI providers and AI chat, mail server, inbox, users |
 
-İlk süper yönetici seeder’da yalnızca kayıt yokken oluşur. Aynı seeder tekrar çalışsa mevcut şifreyi ve düzenlenmiş içerikleri geri yazmaz.
+The first super admin is created by the seeder only when no record exists. Running the seeder again does not overwrite an existing password or edited content.
 
-- **E-posta:** `admin@mahmuttuysuz.net`
-- **Yerel parola:** `ADMIN_PASSWORD` boşsa ve ortam üretim değilse `password123`
+- **Email:** `admin@mahmuttuysuz.net`
+- **Local password:** `password123`, used when `ADMIN_PASSWORD` is empty and the environment is not production
 
-Üretimde `ADMIN_PASSWORD` en az 12 karakter olmalıdır ve `password123` kabul edilmez. Eski kurulumda bu parola kaldıysa panel yalnızca parola değiştirmeye izin verir. Üretim ayrıca `https://` bir `APP_URL`, benzersiz `APP_KEY`, veritabanı parolaları ve Turnstile açıksa gerçek site anahtarları ister.
+In production, `ADMIN_PASSWORD` must be at least 12 characters and `password123` is rejected. If an older installation still uses that password, the panel only allows changing it. Production also requires:
 
-### Modüller
+- an `https://` `APP_URL`
+- an `APP_KEY` that is set and is not the key published in the repository
+- Turnstile enabled, with `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` filled in
+- database passwords
 
-1. **Genel bakış** — proje, deneyim, blog ve mesaj sayıları; okunmamış iletişim ve posta rozetleri.
-2. **Projeler** — TR / EN metin, bağlantılar, etiketler, sıra, yumuşak silme.
-3. **Deneyimler** — şirket, rol, dönem, sorumluluklar ve teknoloji yığını.
-4. **Blog** — taslak ve yayın, SEO slug, okuma süresi, kapak görseli, yumuşak silme. Sihirbaz konu, çift dilli yazı ve kapak üretir.
-5. **Sosyal medya** — sıra, görünürlük, yumuşak silme. Özel SVG’deki aktif içerik ayıklanır.
-6. **Yorumlar** — onay, red ve silme.
-7. **İletişim mesajları** — okundu durumu ve silme.
-8. **Gelen kutusu** — IMAP eşitleme, klasörler, gönderme, yıldız, taşıma, ek indirme ve önizleme. `mailbox:sync` on dakikada bir çalışır.
-9. **Sistem logları** — ziyaretçi ve güvenlik kayıtları. `logs:prune` her gün 03:30’da 60 günden eski kayıtları siler.
-10. **AI ayarları** — OpenAI uyumlu, Anthropic ve Cloudflare sağlayıcıları; modeller, bakiye biçimleri ve kalan kullanım. Anahtarlar şifreli saklanır ve arayüze düz metin olarak dönmez. Metin üretimi OpenAI uyumlu veya Anthropic, kapak üretimi OpenAI uyumlu veya Cloudflare sürücüsü ister.
-11. **E-posta sunucusu** — SMTP ayarı, deneme postası ve hesaplar.
-12. **Kullanıcılar** — alt kullanıcı oluşturma ve rol atama.
-13. **Site ve profil** — isim, unvan, biyografi, iletişim, istatistik sayaçları, yetenekler, favicon, banner ve gizlilik metni.
-14. **Profil** — her rol kendi adını ve parolasını günceller. Unutulan parola `/admin/forgot-password` üzerinden sıfırlanır.
+Profile password changes in production also require at least 12 characters.
 
-Zamanlanmış komutlar Docker’daki `scheduler` konteynerinde `php artisan schedule:work` ile çalışır.
+### Modules
 
-## Kurulum
+1. **Overview** — counts of projects, experience, posts and messages; unread contact and mail badges.
+2. **Projects** — TR / EN text, links, tags, ordering, soft delete.
+3. **Experience** — company, role, period, responsibilities and tech stack.
+4. **Blog** — drafts and publishing, SEO slug, reading time, cover image, soft delete. A wizard generates a topic, a bilingual post and a cover image.
+5. **Social media** — ordering, visibility, soft delete. Active content in custom SVGs is stripped.
+6. **Comments** — approve, reject and delete.
+7. **Contact messages** — read status and deletion.
+8. **Inbox** — IMAP sync, folders, sending, starring, moving, attachment download and preview. `mailbox:sync` runs every ten minutes.
+9. **System logs** — visitor and security records. `logs:prune` runs daily at 03:30 and deletes records older than 60 days.
+10. **AI settings** — OpenAI-compatible, Anthropic and Cloudflare providers; models, balance formats and remaining usage. Keys are stored encrypted and are never returned to the UI in plain text. Text generation requires an OpenAI-compatible or Anthropic driver; cover image generation requires an OpenAI-compatible or Cloudflare driver. The AI chat (superadmin only) uses the same providers and keeps saved conversations.
+11. **Mail server** — SMTP settings, test email and accounts.
+12. **Users** — create sub-users and assign roles.
+13. **Site and profile** — name, title, bio, contact details, statistic counters, skills, favicon, banner and privacy text.
+14. **Profile** — each role can update its own name and password. A forgotten password is reset at `/admin/forgot-password`.
 
-### Gereksinimler
+Scheduled commands run through `php artisan schedule:work` in the `scheduler` container in Docker. `php artisan branding:optimize` regenerates the responsive WebP variants of the hero banner; run it after changing the banner.
 
-- PHP 8.4 veya üzeri, `pdo_sqlite` veya `pdo_mysql`
+## Setup
+
+### Requirements
+
+- PHP 8.4 or newer, with `pdo_sqlite` or `pdo_mysql`
 - Composer 2
-- Node.js ve npm (Docker derlemesi Node 26 kullanır)
-- Docker yolu için Docker Compose
+- Node.js and npm (the Docker build uses Node 26)
+- Docker Compose for the Docker setup
 
-### Yerel (SQLite)
+### Local (SQLite)
 
 ```bash
 composer install
 cp .env.example .env
 php artisan key:generate
+touch database/database.sqlite
 php artisan migrate --seed
 npm install
 npm run build
 composer run dev
 ```
 
-`composer run dev` uygulamayı ve Vite’ı birlikte açar. Ayrı terminallerde `php artisan serve` ve `npm run dev` de yeterlidir.
+`composer run dev` starts the application and Vite together. Running `php artisan serve` and `npm run dev` in separate terminals works as well. `composer run setup` runs the install steps in one command, but it does not seed the database, so run `php artisan db:seed` afterwards if you need the sample content and admin account.
+
+`touch` is available in Git Bash and on Linux or macOS. In PowerShell, create the empty file with `New-Item database/database.sqlite -ItemType File`.
 
 Site: `http://localhost:8000`  
 Panel: `http://localhost:8000/admin/login`
 
-`.env.example` kuyruğu `sync` bırakır; iletişim postası istek içinde gönderilir ve varsayılan posta sürücüsü `log` olduğu için ileti `storage/logs` altına düşer.
+`.env.example` leaves the queue on `sync`, so contact emails are sent during the request. The default mail driver is `log`, so messages end up in `storage/logs`.
 
 ### Docker (MariaDB)
 
-Kökte `.env` içinde en az `APP_KEY`, `DB_PASSWORD` ve `DB_ROOT_PASSWORD` tanımlı olmalıdır. `APP_KEY` için `php artisan key:generate --show` çıktısını kullanın.
+The root `.env` file must define at least `APP_KEY`, `DB_PASSWORD` and `DB_ROOT_PASSWORD`. Use the output of `php artisan key:generate --show` for `APP_KEY`.
 
 ```bash
 docker compose up -d --build
 ```
 
-`app` konteyneri migrasyonu çalıştırır ve `SEED_DATABASE` açıksa veriyi doldurur. Nginx varsayılan olarak `8000` portunu yayınlar. MariaDB yalnızca `127.0.0.1:3307` üzerinden dışarı açılır.
+The `app` container runs the migrations and seeds the data when `SEED_DATABASE` is enabled. It defaults to `true` in the development file and `false` in the production file. Nginx publishes port `8000` by default. In the development file, MariaDB is exposed only on `127.0.0.1:3307`; the production file does not publish the database port.
 
-İletişim postalarının gitmesi için `queue` konteyneri ayaktadır. Posta kutusu eşitlemesi ve log temizliği `scheduler` konteynerindedir.
+The `queue` container must be running for contact emails to be sent. Mailbox sync and log pruning run in the `scheduler` container.
 
-Üretim dosyası `docker-compose.prod.yml` aynı servis ayrımını kullanır.
+The production file `docker-compose.prod.yml` uses the same service separation.
 
-### Sık kullanılan ortam değişkenleri
+### Common environment variables
 
 ```env
 APP_URL=http://localhost:8000
@@ -116,14 +127,17 @@ DB_CONNECTION=sqlite
 TURNSTILE_ENABLED=false
 TURNSTILE_SITE_KEY=
 TURNSTILE_SECRET_KEY=
+
+GA4_ENABLED=false
+GA4_MEASUREMENT_ID=
 ```
 
-MariaDB kullanırken `DB_CONNECTION=mariadb` ve `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` doldurulur. Docker Compose bunları kendisi `db` servisine bağlar.
+When using MariaDB, set `DB_CONNECTION=mariadb` and fill in `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` and `DB_PASSWORD`. Docker Compose connects these to the `db` service automatically.
 
-## Test
+## Testing
 
 ```bash
 php artisan test
 ```
 
-Kapsam `tests/Feature` altındadır: portfolyo ve iletişim, panel CRUD ve roller, SEO ile dinamik yönetici öneki, AI sağlayıcı ayarları ve blog üretim sihirbazı. Üretim yapılandırmasının zayıf parola ve eksik anahtarları reddettiği ayrı senaryolarla doğrulanır.
+The feature tests in `tests/Feature` cover the portfolio and contact form, panel CRUD and roles, SEO and the dynamic admin prefix, AI provider settings, AI chat, the blog generation wizard, analytics, security rules and production host checks. Production configuration checks, which reject weak passwords, missing keys and the published `APP_KEY`, are verified in separate scenarios.

@@ -1,8 +1,8 @@
 {
     "$schema": "https://getcomposer.org/schema.json",
-    "name": "laravel/laravel",
+    "name": "mahmuttuysuz/portfolio",
     "type": "project",
-    "description": "The skeleton application for the Laravel framework.",
+    "description": "Bilingual personal portfolio, blog and admin panel built with Laravel and Inertia.",
     "keywords": ["laravel", "framework"],
     "license": "MIT",
     "require": {
