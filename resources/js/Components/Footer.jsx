@@ -4,6 +4,7 @@ import { ArrowUp, Smartphone } from 'lucide-react';
 import SocialIcon from './SocialIcon';
 import PwaInstallPrompt from './PwaInstallPrompt';
 import CookieConsent from './CookieConsent';
+import MobileBottomNavigation from './MobileBottomNavigation';
 
 export default function Footer({ profile, lang, socials = [] }) {
     const { dbHealth, privacyActive = true } = usePage().props;
@@ -14,7 +15,7 @@ export default function Footer({ profile, lang, socials = [] }) {
     };
 
     return (
-        <footer className="border-t border-site-border bg-site-card/90 mt-16">
+        <footer className="public-footer border-t border-site-border bg-site-card/90 mt-16">
             <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 flex flex-col sm:flex-row items-center justify-between gap-4">
                 <div className="text-center sm:text-left space-y-1.5">
                     <p className="text-sm text-site-text/90 font-medium">
@@ -83,6 +84,7 @@ export default function Footer({ profile, lang, socials = [] }) {
                     </button>
                 </div>
             </div>
+            <MobileBottomNavigation lang={lang} privacyActive={privacyActive} />
         </footer>
     );
 }

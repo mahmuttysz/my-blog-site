@@ -146,3 +146,82 @@ test('Home still renders hero priority and blog link', async () => {
     assert.match(body, /fetchPriority="high"/i);
     assert.match(body, /href="\/blog"/);
 });
+
+function mobileNav(html) {
+    const match = html.match(/<nav\b[^>]*class="[^"]*public-mobile-navigation\s[^"]*"[^>]*>[\s\S]*?<\/nav>/);
+    assert.ok(match, 'Public page must include the shared mobile navigation');
+    assert.match(match[0], /md:hidden/);
+    assert.match(match[0], /aria-expanded="false"/);
+    assert.match(match[0], /aria-controls="[^"]+"/);
+    assert.match(match[0], /<div[^>]*hidden=""[^>]*public-mobile-navigation-panel/);
+    assert.doesNotMatch(html, /aria-label="Toggle menu"/);
+    return match[0];
+}
+
+function assertNavLink(nav, href, label, current) {
+    const link = [...nav.matchAll(/<a\b[^>]*>[\s\S]*?<\/a>/g)].find(([markup]) => markup.includes('href="' + href + '"'));
+    assert.ok(link, 'Missing mobile link: ' + href);
+    assert.ok(link[0].includes('>' + label + '</span>'), 'Missing translated label: ' + label);
+    if (current) assert.ok(link[0].includes('aria-current="' + current + '"'), 'Expected current link: ' + href);
+}
+
+for (const lang of ['tr', 'en']) {
+    const tr = lang === 'tr';
+    const home = tr ? '/' : '/?lang=en';
+    const blog = tr ? '/blog' : '/blog?lang=en';
+    const privacy = tr ? '/gizlilik' : '/privacy';
+    for (const [component, url, currentHref, currentType] of [
+        ['Home', home + '#projects', '#projects', 'location'],
+        ['Blogs', blog, blog, 'page'],
+        ['BlogDetail', tr ? '/blog/ornek-yazi' : '/blog/example-article', blog, 'location'],
+        ['Privacy', privacy, privacy, 'page'],
+    ]) {
+        test(`Mobile navigation keeps all routes and marks the current section: ${component} (${lang})`, async () => {
+            const { body } = await renderPage({
+                component, url, version: 'test',
+                props: {
+                    initialLang: lang,
+                    profile: { name: 'Mahmut Tüysüz' },
+                    skills: [], projects: [], experiences: [],
+                    blogs: component === 'Blogs' ? { data: [article] } : [article],
+                    blog: { ...article, content_tr: 'Makale içeriği', content_en: 'Article content' },
+                    comments: [], recentBlogs: [], content: '# Notice',
+                    analytics: { enabled: true, notice: true },
+                },
+            }, renderToString);
+            const nav = mobileNav(body);
+            const sectionPrefix = component === 'Home' ? '' : home;
+            const items = [
+                [sectionPrefix + '#hero', tr ? 'Ana Sayfa' : 'Home'],
+                [sectionPrefix + '#about', tr ? 'Hakkımda' : 'About'],
+                [sectionPrefix + '#projects', tr ? 'Projeler' : 'Projects'],
+                [blog, 'Blog'],
+                [sectionPrefix + '#contact', tr ? 'İletişim' : 'Contact'],
+                [sectionPrefix + '#skills', tr ? 'Yetenekler' : 'Skills'],
+                [sectionPrefix + '#experiences', tr ? 'Deneyimler' : 'Experience'],
+                [sectionPrefix + '#blog', tr ? 'Son yazılar' : 'Latest posts'],
+                [privacy, tr ? 'Gizlilik' : 'Privacy'],
+            ];
+            for (const [href, label] of items) {
+                assertNavLink(nav, href, label, href === currentHref ? currentType : undefined);
+            }
+            assert.match(nav, tr ? /Mobil ana menü/ : /Mobile main navigation/);
+            assert.match(body, tr ? /Çerez tercihleri/ : /Cookie preferences/);
+            if (component === 'Privacy') assert.match(nav, /aria-current="true"/);
+            if (component !== 'BlogDetail') assert.match(body, /<nav class="hidden md:flex/);
+        });
+    }
+}
+
+test('Mobile navigation respects disabled privacy links', async () => {
+    const { body } = await renderPage({
+        component: 'Home', url: '/', version: 'test',
+        props: {
+            initialLang: 'tr', profile: {}, skills: [], projects: [], experiences: [], blogs: [],
+            privacyActive: false, analytics: { enabled: false },
+        },
+    }, renderToString);
+    const nav = mobileNav(body);
+    assert.doesNotMatch(nav, /href="\/gizlilik"/);
+    assertNavLink(nav, '#hero', 'Ana Sayfa', 'location');
+});
