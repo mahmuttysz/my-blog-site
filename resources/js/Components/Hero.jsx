@@ -23,8 +23,8 @@ export default function Hero({ profile, lang, socials = [], branding = {}, heroI
                         className="w-full h-full object-cover object-center"
                     />
                     {/* Balanced overlay: keeps photo details bright & visible while guaranteeing text readability */}
-                    <div className="absolute inset-0 bg-slate-950/30" />
-                    <div className="absolute inset-0 bg-gradient-to-b from-slate-950/60 via-transparent to-site-bg" />
+                    <div className="hero-banner-scrim absolute inset-0 bg-slate-950/30" />
+                    <div className="hero-banner-gradient absolute inset-0 bg-gradient-to-b from-slate-950/60 via-transparent to-site-bg" />
                 </div>
             ) : (
                 <div className="absolute inset-0 w-full h-full overflow-hidden pointer-events-none">
@@ -35,23 +35,23 @@ export default function Hero({ profile, lang, socials = [], branding = {}, heroI
 
             <div className="max-w-4xl mx-auto px-4 sm:px-6 text-center relative z-10 w-full">
                 {/* Status Badge */}
-                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-emerald-500/40 bg-emerald-950/80 text-emerald-300 text-xs font-mono font-medium mb-8 backdrop-blur-md shadow-lg shadow-emerald-500/10">
-                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                <div className="hero-status inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-emerald-500/40 bg-emerald-950/80 text-emerald-300 text-xs font-mono font-medium mb-8 backdrop-blur-md shadow-lg shadow-emerald-500/10">
+                    <span className="hero-status-dot w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
                     <span>{isTr ? 'Yeni projelere & iş birliklerine açık' : 'Available for new projects & roles'}</span>
                 </div>
 
                 {/* Name */}
-                <h1 className={`text-4xl sm:text-5xl md:text-6xl font-extrabold tracking-tight mb-4 drop-shadow-[0_4px_16px_rgba(0,0,0,0.8)] ${hasBanner ? 'text-white' : 'text-site-text'}`}>
+                <h1 className={`hero-text text-4xl sm:text-5xl md:text-6xl font-extrabold tracking-tight mb-4 drop-shadow-[0_4px_16px_rgba(0,0,0,0.8)] ${hasBanner ? 'text-white' : 'text-site-text'}`}>
                     {profile.name || 'Mahmut Tüysüz'}
                 </h1>
 
                 {/* Role */}
-                <div className="text-lg sm:text-xl md:text-2xl font-semibold tracking-wider text-site-accent mb-6 font-mono drop-shadow-[0_2px_10px_rgba(0,0,0,0.7)]">
+                <div className="hero-text hero-role text-lg sm:text-xl md:text-2xl font-semibold tracking-wider text-site-accent mb-6 font-mono drop-shadow-[0_2px_10px_rgba(0,0,0,0.7)]">
                     {isTr ? (profile.title_tr || '').toLocaleUpperCase('tr-TR') : (profile.title_en || '').toUpperCase()}
                 </div>
 
                 {/* Subtitle / Pitch */}
-                <p className={`max-w-2xl mx-auto text-base sm:text-lg leading-relaxed mb-8 drop-shadow-[0_2px_8px_rgba(0,0,0,0.8)] ${hasBanner ? 'text-slate-100 font-medium' : 'text-site-muted'}`}>
+                <p className={`hero-text max-w-2xl mx-auto text-base sm:text-lg leading-relaxed mb-8 drop-shadow-[0_2px_8px_rgba(0,0,0,0.8)] ${hasBanner ? 'text-slate-100 font-medium' : 'text-site-muted'}`}>
                     {isTr ? profile.subtitle_tr : profile.subtitle_en}
                 </p>
 
@@ -59,7 +59,7 @@ export default function Hero({ profile, lang, socials = [], branding = {}, heroI
                 <div className="flex flex-wrap items-center justify-center gap-4 mb-10">
                     <a
                         href="#projects"
-                        className="inline-flex items-center gap-2 px-6 py-3 rounded-lg bg-site-accent text-slate-950 font-semibold text-sm hover:bg-site-accent-hover hover:shadow-lg hover:shadow-site-accent/20 transition-all duration-200"
+                        className="hero-primary-cta inline-flex items-center gap-2 px-6 py-3 rounded-lg bg-site-accent text-slate-950 font-semibold text-sm hover:bg-site-accent-hover hover:shadow-lg hover:shadow-site-accent/20 transition-all duration-200"
                     >
                         <span>{isTr ? 'Projeleri İncele' : 'View Projects'}</span>
                         <ArrowDown className="w-4 h-4" />

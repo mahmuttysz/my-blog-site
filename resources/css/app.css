@@ -232,6 +232,46 @@ html:not(.dark) .bg-rose-600 .text-white {
     color: #ffffff !important;
 }
 
+/* Hero light theme: preserve the photo at the top while keeping the text area light.
+   Scope these overrides to the existing Hero layers; dark mode keeps its original utilities. */
+html:not(.dark) #hero .hero-banner-scrim {
+    background-color: rgba(248, 250, 252, 0.45) !important;
+}
+
+html:not(.dark) #hero .hero-banner-gradient {
+    background-image: linear-gradient(
+        to bottom,
+        rgba(248, 250, 252, 0.12) 0%,
+        rgba(248, 250, 252, 0.86) 20%,
+        rgba(248, 250, 252, 0.86) 75%,
+        var(--site-bg) 100%
+    );
+}
+
+html:not(.dark) #hero .hero-status {
+    background-color: #ecfdf5;
+    border-color: #a7f3d0;
+    color: #065f46 !important;
+    box-shadow: none;
+    backdrop-filter: none;
+}
+
+html:not(.dark) #hero .hero-status-dot {
+    background-color: #047857;
+}
+
+html:not(.dark) #hero .hero-text {
+    filter: none;
+}
+
+html:not(.dark) #hero .hero-role {
+    color: var(--site-accent-hover);
+}
+
+html:not(.dark) #hero .hero-primary-cta {
+    color: #ffffff !important;
+}
+
 /* Modals & Popovers in Light Mode */
 html:not(.dark) .bg-site-card,
 html:not(.dark) aside.bg-site-card {
