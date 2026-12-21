@@ -112,18 +112,19 @@ export default function BlogDetail({ blog, comments = [], isLiked = false, recen
                     <div className="flex items-center gap-2 sm:gap-3 min-w-0">
                         <Link
                             href={isTr ? '/' : '/?lang=en'}
-                            className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-mono font-medium text-site-muted hover:text-site-accent transition-colors shrink-0"
+                            className="hidden md:inline-flex items-center gap-1.5 text-xs sm:text-sm font-mono font-medium text-site-muted hover:text-site-accent transition-colors shrink-0"
                         >
                             <ArrowLeft className="w-4 h-4" />
                             <span>{lang === 'tr' ? 'Ana Sayfa' : 'Home'}</span>
                         </Link>
-                        <span className="text-site-border">/</span>
+                        <span className="hidden md:inline text-site-border">/</span>
                         <Link
                             href={isTr ? '/blog' : '/blog?lang=en'}
                             className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-mono font-medium text-site-muted hover:text-site-accent transition-colors shrink-0"
                         >
                             <BookOpen className="w-3.5 h-3.5 text-site-accent" />
-                            <span>{lang === 'tr' ? 'Tüm Blog Yazıları' : 'All Blog Posts'}</span>
+                            <span className="md:hidden">Blog</span>
+                            <span className="hidden md:inline">{lang === 'tr' ? 'Tüm Blog Yazıları' : 'All Blog Posts'}</span>
                         </Link>
                     </div>
 

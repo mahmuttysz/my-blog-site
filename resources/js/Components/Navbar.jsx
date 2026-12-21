@@ -1,11 +1,9 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { router } from '@inertiajs/react';
-import { Menu, X, Terminal } from 'lucide-react';
+import { Terminal } from 'lucide-react';
 import ThemeToggle from './ThemeToggle';
 
 export default function Navbar({ lang, setLang }) {
-    const [mobileOpen, setMobileOpen] = useState(false);
-
     const navItems = [
         { href: '#about', tr: 'Hakkımda', en: 'About' },
         { href: '#skills', tr: 'Yetenekler', en: 'Skills' },
@@ -17,7 +15,6 @@ export default function Navbar({ lang, setLang }) {
 
     const handleScroll = (e, href) => {
         e.preventDefault();
-        setMobileOpen(false);
         const element = document.querySelector(href);
         if (element) {
             element.scrollIntoView({ behavior: 'smooth' });
@@ -84,36 +81,9 @@ export default function Navbar({ lang, setLang }) {
                         </button>
                     </div>
 
-                    {/* Mobile Menu Toggle */}
-                    <button
-                        onClick={() => setMobileOpen(!mobileOpen)}
-                        aria-label="Toggle menu"
-                        className="md:hidden p-2 rounded-md border border-site-border text-site-muted hover:text-site-text"
-                    >
-                        {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-                    </button>
                 </div>
             </div>
 
-            {/* Mobile Dropdown */}
-            {mobileOpen && (
-                <div className="md:hidden border-b border-site-border bg-site-card/95 backdrop-blur-lg px-4 py-4 space-y-3">
-                    {navItems.map((item) => (
-                        <a
-                            key={item.href}
-                            href={item.href}
-                            onClick={(e) => handleScroll(e, item.href)}
-                            className="block text-sm font-medium text-site-muted hover:text-site-accent py-1.5 transition-colors"
-                        >
-                            {lang === 'tr' ? item.tr : item.en}
-                        </a>
-                    ))}
-                    <div className="pt-2 border-t border-site-border flex items-center justify-between">
-                        <span className="text-xs text-site-muted">Görünüm Teması</span>
-                        <ThemeToggle showLabel />
-                    </div>
-                </div>
-            )}
         </header>
     );
 }

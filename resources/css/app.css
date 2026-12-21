@@ -300,3 +300,64 @@ html:not(.dark) .tech-grid-pattern {
 html:not(.dark) .radial-glow {
     background: radial-gradient(circle at 50% 50%, rgba(2, 132, 199, 0.08) 0%, transparent 70%);
 }
+
+/* Public mobile navigation: keep document content and fixed prompts above the bar. */
+@media (width < 48rem) {
+    .public-footer {
+        --public-mobile-nav-height: calc(4rem + 1px + env(safe-area-inset-bottom, 0px));
+        padding-bottom: var(--public-mobile-nav-height);
+    }
+
+    html:has(.public-mobile-navigation) {
+        scroll-padding-bottom: calc(4rem + 1px + env(safe-area-inset-bottom, 0px));
+    }
+
+    .public-mobile-navigation {
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+        padding-left: env(safe-area-inset-left, 0px);
+        padding-right: env(safe-area-inset-right, 0px);
+    }
+
+    .public-mobile-navigation-panel {
+        right: max(0.5rem, env(safe-area-inset-right, 0px));
+        max-height: calc(100dvh - var(--public-mobile-nav-height) - 1rem - env(safe-area-inset-top, 0px));
+    }
+
+    .public-footer [role="dialog"] {
+        bottom: calc(var(--public-mobile-nav-height) + 1rem);
+        right: max(1rem, env(safe-area-inset-right, 0px));
+        max-height: calc(100dvh - var(--public-mobile-nav-height) - 2rem - env(safe-area-inset-top, 0px));
+        overflow-y: auto;
+    }
+
+    .public-footer aside {
+        top: max(1rem, env(safe-area-inset-top, 0px));
+        left: max(1rem, env(safe-area-inset-left, 0px));
+        max-height: calc(100dvh - var(--public-mobile-nav-height) - 2rem - env(safe-area-inset-top, 0px));
+        overflow-y: auto;
+    }
+}
+
+@media (width < 40rem) {
+    .public-footer [role="dialog"] {
+        left: max(1rem, env(safe-area-inset-left, 0px));
+    }
+
+    .public-footer aside {
+        right: max(1rem, env(safe-area-inset-right, 0px));
+    }
+}
+
+@media (40rem <= width < 48rem) {
+    .public-footer aside {
+        top: auto;
+        bottom: calc(var(--public-mobile-nav-height) + 1rem);
+    }
+}
+
+@media (width < 48rem) and (prefers-reduced-motion: reduce) {
+    html:has(.public-mobile-navigation),
+    html:has(.public-mobile-navigation) body {
+        scroll-behavior: auto;
+    }
+}
