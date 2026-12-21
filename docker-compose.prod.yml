@@ -43,7 +43,7 @@ services:
         condition: service_healthy
 
   web:
-    image: nginx:alpine
+    image: nginx:1.31.11-alpine
     container_name: portfolio_web
     restart: always
     ports:
@@ -135,7 +135,7 @@ services:
         condition: service_healthy
 
   db:
-    image: mariadb:11.4
+    image: mariadb:11.4.14
     container_name: portfolio_db
     restart: always
     environment:
