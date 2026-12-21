@@ -1,7 +1,7 @@
 # ==========================================
-# Stage 1: Frontend Asset Compilation (Node 26)
+# Stage 1: Frontend Asset Compilation (Node 26.15.1)
 # ==========================================
-FROM node:26-alpine AS frontend
+FROM node:26.15.1-alpine AS frontend
 WORKDIR /app
 
 COPY package.json package-lock.json ./
@@ -13,12 +13,13 @@ COPY vite.config.js ./
 RUN npm run build
 
 # ==========================================
-# Stage 2: Application Container (PHP 8.6 FPM)
+# Stage 2: Application Container (PHP 8.6.1 FPM)
 # ==========================================
-FROM php:8.6-fpm-alpine
+FROM php:8.6.1-fpm-alpine
 
 # Install system dependencies
-RUN apk add --no-cache \
+RUN apk upgrade --no-cache \
+    && apk add --no-cache \
     curl \
     libpng-dev \
     libjpeg-turbo-dev \
@@ -46,7 +47,7 @@ RUN docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
         intl
 
 # Install Composer
-COPY --from=composer:2.11 /usr/bin/composer /usr/bin/composer
+COPY --from=composer:2.11.4 /usr/bin/composer /usr/bin/composer
 
 # Set working directory
 WORKDIR /var/www/html
