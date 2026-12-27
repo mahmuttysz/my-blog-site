@@ -152,7 +152,7 @@ services:
   # ==========================================
   db:
     image: mariadb:12.3.4
-    container_name: portfolio_db
+    container_name: mariadb_server
     restart: unless-stopped
     environment:
       MYSQL_ROOT_PASSWORD: "${DB_ROOT_PASSWORD:?DB_ROOT_PASSWORD is required}"
