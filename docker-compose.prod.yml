@@ -135,7 +135,7 @@ services:
         condition: service_healthy
 
   db:
-    image: mariadb:11.4.14
+    image: mariadb:12.3.4
     container_name: portfolio_db
     restart: always
     environment:
