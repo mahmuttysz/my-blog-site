@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { RefreshCw } from 'lucide-react';
-import { formatSiteDate, formatSiteDateTime } from '../../../utils/date';
+import { formatSiteDate } from '../../../utils/date';
+import RangeFilterBar, { monthStartIsoDate, todayIsoDate } from './RangeFilterBar';
 
 function SpendingSkeleton() {
     return (
@@ -33,9 +33,39 @@ export default function SpendingPanel({ adminPrefix }) {
     const [data, setData] = useState(null);
     const [error, setError] = useState('');
     const [busy, setBusy] = useState(false);
+
+    const [preset, setPreset] = useState('month');
+    const [fromDate, setFromDate] = useState(monthStartIsoDate);
+    const [fromTime, setFromTime] = useState('00:00');
+    const [toDate, setToDate] = useState(todayIsoDate);
+    const [toTime, setToTime] = useState('23:59');
+    const [filterError, setFilterError] = useState('');
+
+    const cacheRef = useRef({});
     const abortRef = useRef(null);
 
-    const load = async () => {
+    const buildParams = (nextPreset = preset, customRange = null) => {
+        if (nextPreset === 'custom') {
+            return {
+                preset: 'custom',
+                from: `${customRange?.fromDate ?? fromDate} ${(customRange?.fromTime ?? fromTime) || '00:00'}`,
+                to: `${customRange?.toDate ?? toDate} ${(customRange?.toTime ?? toTime) || '23:59'}`,
+            };
+        }
+
+        return { preset: nextPreset };
+    };
+
+    const load = async (nextPreset = preset, customRange = null, { force = false } = {}) => {
+        const params = buildParams(nextPreset, customRange);
+        const key = JSON.stringify(params);
+
+        if (!force && cacheRef.current[key]) {
+            setError('');
+            setData(cacheRef.current[key]);
+            return;
+        }
+
         if (abortRef.current) {
             abortRef.current.abort();
         }
@@ -47,8 +77,10 @@ export default function SpendingPanel({ adminPrefix }) {
 
         try {
             const response = await window.axios.get(`/${adminPrefix}/ai-settings/spending`, {
+                params,
                 signal: controller.signal,
             });
+            cacheRef.current[key] = response.data;
             setData(response.data);
         } catch (requestError) {
             if (requestError?.code === 'ERR_CANCELED' || requestError?.name === 'CanceledError' || requestError?.name === 'AbortError') {
@@ -64,7 +96,7 @@ export default function SpendingPanel({ adminPrefix }) {
     };
 
     useEffect(() => {
-        load();
+        load('month');
         return () => {
             if (abortRef.current) {
                 abortRef.current.abort();
@@ -72,27 +104,66 @@ export default function SpendingPanel({ adminPrefix }) {
         };
     }, []);
 
+    const selectPreset = (nextPreset) => {
+        setFilterError('');
+        setPreset(nextPreset);
+
+        if (nextPreset !== 'custom') {
+            load(nextPreset);
+        }
+    };
+
+    const applyCustomRange = () => {
+        setFilterError('');
+
+        if (!fromDate || !toDate) {
+            setFilterError('Başlangıç ve bitiş tarihini seçin.');
+            return;
+        }
+
+        const start = new Date(`${fromDate}T${fromTime || '00:00'}:00`);
+        const end = new Date(`${toDate}T${toTime || '23:59'}:00`);
+
+        if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end <= start) {
+            setFilterError('Bitiş tarih-saati başlangıçtan sonra olmalı.');
+            return;
+        }
+
+        load('custom', { fromDate, fromTime, toDate, toTime }, { force: true });
+    };
+
+    const resetFilters = () => {
+        setFilterError('');
+        setPreset('month');
+        setFromDate(monthStartIsoDate());
+        setFromTime('00:00');
+        setToDate(todayIsoDate());
+        setToTime('23:59');
+        load('month', null, { force: true });
+    };
+
     return (
         <div className="space-y-4">
-            <div className="relative overflow-hidden flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-site-border bg-site-card px-4 py-3">
-                {busy && (
-                    <div className="absolute inset-x-0 top-0 h-0.5 overflow-hidden bg-site-accent/20">
-                        <div className="h-full w-1/3 bg-site-accent animate-progressSlide" />
-                    </div>
-                )}
-                <p className="text-sm text-slate-400">
-                    {data?.fetched_at ? `Son okuma: ${formatSiteDateTime(data.fetched_at)}` : 'Harcama verileri servislerden okunur.'}
-                </p>
-                <button
-                    type="button"
-                    onClick={load}
-                    disabled={busy}
-                    className="inline-flex items-center gap-2 rounded-lg border border-site-border bg-site-bg px-3.5 py-2 text-sm text-slate-200 transition-all duration-150 hover:border-site-accent active:scale-[0.97] disabled:opacity-50"
-                >
-                    <RefreshCw className={`h-4 w-4 ${busy ? 'animate-spin' : ''}`} />
-                    <span>{busy ? 'Okunuyor...' : 'Yenile'}</span>
-                </button>
-            </div>
+            <RangeFilterBar
+                preset={preset}
+                onSelectPreset={selectPreset}
+                fromDate={fromDate}
+                setFromDate={setFromDate}
+                fromTime={fromTime}
+                setFromTime={setFromTime}
+                toDate={toDate}
+                setToDate={setToDate}
+                toTime={toTime}
+                setToTime={setToTime}
+                onApplyCustom={applyCustomRange}
+                onReset={resetFilters}
+                onRefresh={() => load(preset, null, { force: true })}
+                busy={busy}
+                filterError={filterError}
+                range={data?.range}
+                fetchedAt={data?.fetched_at}
+                fallbackText="Harcama verileri servislerden okunur."
+            />
 
             {error && (
                 <p className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-200">{error}</p>
@@ -110,7 +181,7 @@ export default function SpendingPanel({ adminPrefix }) {
                                 <span className="ml-2 text-sm font-medium text-slate-400">USD</span>
                             </p>
                             <p className="mt-1 text-xs text-slate-500">
-                                OpenRouter toplam/anahtar harcaması ve Anthropic aylık raporu dahildir. DeepSeek ve Cloudflare USD harcama geçmişi döndürmez.
+                                OpenRouter toplam/anahtar harcaması ve Anthropic seçili aralık raporu dahildir. DeepSeek ve Cloudflare USD harcama geçmişi döndürmez.
                             </p>
                         </div>
                     )}
@@ -159,7 +230,7 @@ export default function SpendingPanel({ adminPrefix }) {
 
                                     {dailyRows.length > 0 && (
                                         <div className="space-y-2 border-t border-site-border pt-3">
-                                            <p className="text-xs font-medium text-slate-400">Günlük harcama</p>
+                                            <p className="text-xs font-medium text-slate-400">Dönem içi harcama</p>
                                             <div className="max-h-56 space-y-1.5 overflow-y-auto pr-1">
                                                 {dailyRows.map((row) => {
                                                     const percent = maxDaily > 0 ? Math.min(100, ((Number(row.amount) || 0) / maxDaily) * 100) : 0;
@@ -185,7 +256,7 @@ export default function SpendingPanel({ adminPrefix }) {
 
                                     {provider.models?.length > 0 && (
                                         <div className="space-y-1.5 border-t border-site-border pt-3">
-                                            <p className="text-xs font-medium text-slate-400">Bugünkü modeller</p>
+                                            <p className="text-xs font-medium text-slate-400">Aralıktaki modeller</p>
                                             {provider.models.map((model) => (
                                                 <div key={model.name} className="flex items-center justify-between gap-3 text-xs">
                                                     <span className="truncate font-mono text-slate-300">{model.name}</span>
@@ -196,7 +267,11 @@ export default function SpendingPanel({ adminPrefix }) {
                                     )}
 
                                     {provider.period && (
-                                        <p className="text-xs text-slate-500">Dönem başlangıcı: {formatSiteDate(provider.period)}</p>
+                                        <p className="text-xs text-slate-500">
+                                            Dönem: {provider.period.includes(' / ')
+                                                ? provider.period.split(' / ').map((d) => formatSiteDate(d)).join(' – ')
+                                                : formatSiteDate(provider.period)}
+                                        </p>
                                     )}
 
                                     {provider.ok && provider.message && (
