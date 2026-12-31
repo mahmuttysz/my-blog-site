@@ -17,7 +17,12 @@ export default function Home({ profile, skills, projects, experiences, blogs, so
     const setLang = (next) => {
         if (next === lang) return;
         trackEvent('language_change', { language: next });
-        router.get('/', next === 'en' ? { lang: 'en' } : {}, { preserveScroll: true, preserveState: true });
+        router.get('/', next === 'en' ? { lang: 'en' } : {}, {
+            preserveScroll: true,
+            preserveState: true,
+            only: ['initialLang', 'head'],
+            showProgress: false,
+        });
     };
 
     return (

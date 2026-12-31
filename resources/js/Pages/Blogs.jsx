@@ -43,6 +43,8 @@ export default function Blogs({
             preserveState: true,
             preserveScroll: true,
             replace: true,
+            only: ['blogs', 'filters'],
+            showProgress: false,
             onSuccess: (page) => {
                 if (nextSearch.trim()) trackEvent('blog_search', { result_count: page.props.blogs?.total });
                 if (nextTags.length) trackEvent('tag_filter', { tag_count: nextTags.length });
@@ -103,7 +105,12 @@ export default function Blogs({
                 const params = new URLSearchParams(buildPageUrl(currentPage).split('?')[1] || '');
                 if (next === 'en') params.set('lang', 'en');
                 else params.delete('lang');
-                router.get('/blog', Object.fromEntries(params), { preserveScroll: true, preserveState: true });
+                router.get('/blog', Object.fromEntries(params), {
+                    preserveScroll: true,
+                    preserveState: true,
+                    only: ['initialLang', 'head'],
+                    showProgress: false,
+                });
             }} />
 
             <main className="flex-1 py-10 sm:py-14">
@@ -112,6 +119,7 @@ export default function Blogs({
                     <div className="mb-6">
                         <Link
                             href={isTr ? '/' : '/?lang=en'}
+                            prefetch
                             className="inline-flex items-center gap-1.5 text-xs font-mono text-site-muted hover:text-site-accent transition-colors"
                         >
                             <ArrowLeft className="w-4 h-4" />
@@ -203,6 +211,7 @@ export default function Blogs({
                                     {currentPage > 1 ? (
                                         <Link
                                             href={buildPageUrl(currentPage - 1)}
+                                            prefetch
                                             className="inline-flex items-center gap-1 px-3 py-2 rounded-lg border border-site-border bg-site-card text-xs font-mono text-site-muted hover:text-site-accent hover:border-site-accent transition-colors"
                                         >
                                             <ChevronLeft className="w-4 h-4" />
@@ -219,6 +228,7 @@ export default function Blogs({
                                         <Link
                                             key={pageNum}
                                             href={buildPageUrl(pageNum)}
+                                            prefetch
                                             aria-current={pageNum === currentPage ? 'page' : undefined}
                                             className={`px-3.5 py-2 rounded-lg border text-xs font-mono transition-colors ${
                                                 pageNum === currentPage
@@ -233,6 +243,7 @@ export default function Blogs({
                                     {currentPage < lastPage ? (
                                         <Link
                                             href={buildPageUrl(currentPage + 1)}
+                                            prefetch
                                             className="inline-flex items-center gap-1 px-3 py-2 rounded-lg border border-site-border bg-site-card text-xs font-mono text-site-muted hover:text-site-accent hover:border-site-accent transition-colors"
                                         >
                                             <span>{isTr ? 'Sonraki' : 'Next'}</span>

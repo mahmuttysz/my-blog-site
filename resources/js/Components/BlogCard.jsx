@@ -16,6 +16,7 @@ export default function BlogCard({ blog, lang }) {
                 {blog.cover_image && (
                     <Link
                         href={blogHref}
+                        prefetch
                         className="block -mx-6 -mt-6 mb-4 overflow-hidden bg-slate-950 aspect-[16/9]"
                     >
                         <img
@@ -46,7 +47,7 @@ export default function BlogCard({ blog, lang }) {
 
                 {/* Title */}
                 <h3 className="text-base sm:text-lg font-bold text-site-text group-hover:text-site-accent transition-colors mb-3 leading-snug">
-                    <Link href={blogHref}>
+                    <Link href={blogHref} prefetch>
                         {isTr ? blog.title_tr : blog.title_en}
                     </Link>
                 </h3>
@@ -75,6 +76,7 @@ export default function BlogCard({ blog, lang }) {
                 {/* Read More Link */}
                 <Link
                     href={blogHref}
+                    prefetch
                     className="inline-flex items-center gap-1.5 text-xs font-mono font-semibold text-site-accent hover:text-site-accent-hover group/link"
                 >
                     <span>{isTr ? 'Yazıyı Oku' : 'Read Article'}</span>

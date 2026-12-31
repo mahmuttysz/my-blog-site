@@ -287,12 +287,18 @@ class PortfolioController extends Controller
             ->get();
         $isLiked = $blog->isLikedByIp($request->ip());
 
-        ActivityLog::logEvent('blog_view', $request, [
-            'blog_id' => $blog->id,
-            'slug' => $slug,
-            'title' => $currentLang === 'en' ? ($blog->title_en ?: $blog->title_tr) : $blog->title_tr,
-            'lang' => $currentLang,
-        ]);
+        defer(static function () use ($request, $blog, $slug, $currentLang): void {
+            try {
+                ActivityLog::logEvent('blog_view', $request, [
+                    'blog_id' => $blog->id,
+                    'slug' => $slug,
+                    'title' => $currentLang === 'en' ? ($blog->title_en ?: $blog->title_tr) : $blog->title_tr,
+                    'lang' => $currentLang,
+                ]);
+            } catch (Throwable $e) {
+                Log::warning('Blog view could not be logged: '.$e->getMessage());
+            }
+        });
 
         return $this->renderPublic('BlogDetail', [
             'blog' => $blog,

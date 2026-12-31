@@ -1,6 +1,6 @@
 import { getAnalyticsConsent, trackEvent } from '../utils/analytics';
-import React, { useState, useEffect } from 'react';
-import { Link, useForm, usePage, router } from '@inertiajs/react';
+import React, { useState, useEffect, useRef } from 'react';
+import { Link, usePage, router } from '@inertiajs/react';
 import {
     ArrowLeft,
     Clock,
@@ -24,14 +24,16 @@ import { ShieldAlert } from 'lucide-react';
 export default function BlogDetail({ blog, comments = [], isLiked = false, recentBlogs, profile, initialLang = 'tr' }) {
     const { hpTimestamp = '' } = usePage().props;
     const lang = initialLang;
-    const [likeProcessing, setLikeProcessing] = useState(false);
+    const isTr = lang === 'tr';
+    const [liked, setLiked] = useState(Boolean(isLiked));
+    const [likesCount, setLikesCount] = useState(Number(blog.likes_count ?? 0));
+    const [likeError, setLikeError] = useState(null);
+    const likeInFlightRef = useRef(false);
+
     const [commentSuccessMsg, setCommentSuccessMsg] = useState(null);
-
-    const liked = Boolean(isLiked);
-    const likesCount = Number(blog.likes_count ?? 0);
-
-    // Comment form
-    const { data, setData, post, processing, errors, reset } = useForm({
+    const [processing, setProcessing] = useState(false);
+    const [errors, setErrors] = useState({});
+    const [data, setDataState] = useState({
         author_name: '',
         author_email: '',
         content: '',
@@ -40,7 +42,21 @@ export default function BlogDetail({ blog, comments = [], isLiked = false, recen
         turnstile_token: '',
     });
 
-    const isTr = lang === 'tr';
+    const setData = (key, value) => {
+        setDataState((prev) => ({ ...prev, [key]: value }));
+    };
+
+    useEffect(() => {
+        setLiked(Boolean(isLiked));
+        setLikesCount(Number(blog.likes_count ?? 0));
+    }, [blog.id, isLiked, blog.likes_count]);
+
+    useEffect(() => {
+        if (hpTimestamp) {
+            setDataState((prev) => ({ ...prev, _hp_timestamp: hpTimestamp }));
+        }
+    }, [hpTimestamp]);
+
     const title = isTr ? blog.title_tr : (blog.title_en || blog.title_tr);
     const summary = isTr ? blog.summary_tr : (blog.summary_en || blog.summary_tr);
     const tagList = Array.isArray(blog.tags) ? blog.tags : [];
@@ -71,37 +87,98 @@ export default function BlogDetail({ blog, comments = [], isLiked = false, recen
             preserveScroll: true,
             preserveState: true,
             replace: true,
+            only: ['initialLang', 'head'],
+            showProgress: false,
         });
     };
 
-    const handleToggleLike = () => {
-        if (likeProcessing) return;
-        setLikeProcessing(true);
+    const handleToggleLike = async () => {
+        if (likeInFlightRef.current) return;
+        likeInFlightRef.current = true;
+        setLikeError(null);
 
-        router.post(`/blog/${activeSlug}/like`, {}, {
-            preserveScroll: true,
-            only: ['blog', 'isLiked'],
-            onSuccess: (page) => {
-                if (Boolean(page.props.isLiked) !== liked) trackEvent(page.props.isLiked ? 'blog_like' : 'blog_unlike', { blog_id: blog.id, language: lang });
-            },
-            onFinish: () => setLikeProcessing(false),
-        });
+        const prevLiked = liked;
+        const prevCount = likesCount;
+        const nextLiked = !prevLiked;
+        const nextCount = Math.max(0, prevCount + (nextLiked ? 1 : -1));
+
+        setLiked(nextLiked);
+        setLikesCount(nextCount);
+
+        try {
+            const response = await window.axios.post(`/api/blog/${activeSlug}/like`);
+            const serverLiked = Boolean(response.data?.is_liked);
+            const serverCount = Number(response.data?.likes_count ?? nextCount);
+
+            setLiked(serverLiked);
+            setLikesCount(serverCount);
+            if (serverLiked !== prevLiked) {
+                trackEvent(serverLiked ? 'blog_like' : 'blog_unlike', { blog_id: blog.id, language: lang });
+            }
+        } catch (err) {
+            setLiked(prevLiked);
+            setLikesCount(prevCount);
+            const status = err.response?.status;
+            setLikeError(
+                status === 429
+                    ? (isTr ? 'Çok fazla işlem yaptınız, lütfen kısa süre bekleyin.' : 'Too many requests, please wait a moment.')
+                    : (isTr ? 'Beğeni güncellenemedi, lütfen tekrar deneyin.' : 'Could not update like, please try again.')
+            );
+        } finally {
+            likeInFlightRef.current = false;
+        }
     };
 
-    const handleCommentSubmit = (e) => {
+    const handleCommentSubmit = async (e) => {
         e.preventDefault();
-        post(`/blog/${blog.slug}/comment`, {
-            preserveScroll: true,
-            onSuccess: () => {
-                trackEvent('comment_submit', { blog_id: blog.id, language: lang });
-                reset();
-                setCommentSuccessMsg(
-                    isTr
-                        ? 'Yorumunuz başarıyla alındı! Yönetici onayından sonra bu sayfada yayınlanacaktır.'
-                        : 'Your comment has been received! It will be published on this page after admin approval.'
-                );
-            },
-        });
+        if (processing) return;
+
+        setProcessing(true);
+        setErrors({});
+        setCommentSuccessMsg(null);
+
+        try {
+            await window.axios.post(`/api/blog/${activeSlug}/comment`, data);
+            trackEvent('comment_submit', { blog_id: blog.id, language: lang });
+            setDataState({
+                author_name: '',
+                author_email: '',
+                content: '',
+                _hp_field: '',
+                _hp_timestamp: hpTimestamp,
+                turnstile_token: '',
+            });
+            setCommentSuccessMsg(
+                isTr
+                    ? 'Yorumunuz başarıyla alındı! Yönetici onayından sonra bu sayfada yayınlanacaktır.'
+                    : 'Your comment has been received! It will be published on this page after admin approval.'
+            );
+        } catch (err) {
+            const status = err.response?.status;
+            if (status === 422 && err.response?.data?.errors) {
+                const normalized = {};
+                Object.entries(err.response.data.errors).forEach(([key, value]) => {
+                    normalized[key] = Array.isArray(value) ? value[0] : String(value);
+                });
+                setErrors(normalized);
+            } else if (status === 429) {
+                setErrors({
+                    bot: isTr
+                        ? 'Çok sık yorum gönderdiniz. Lütfen bir dakika bekleyip tekrar deneyin.'
+                        : 'Too many comment submissions. Please wait a minute and try again.',
+                });
+            } else {
+                setErrors({
+                    bot: err.response?.data?.message || (
+                        isTr
+                            ? 'Yorum gönderilirken bir hata oluştu. Lütfen tekrar deneyin.'
+                            : 'An error occurred while submitting your comment. Please try again.'
+                    ),
+                });
+            }
+        } finally {
+            setProcessing(false);
+        }
     };
 
     return (
@@ -112,6 +189,7 @@ export default function BlogDetail({ blog, comments = [], isLiked = false, recen
                     <div className="flex items-center gap-2 sm:gap-3 min-w-0">
                         <Link
                             href={isTr ? '/' : '/?lang=en'}
+                            prefetch
                             className="hidden md:inline-flex items-center gap-1.5 text-xs sm:text-sm font-mono font-medium text-site-muted hover:text-site-accent transition-colors shrink-0"
                         >
                             <ArrowLeft className="w-4 h-4" />
@@ -120,6 +198,7 @@ export default function BlogDetail({ blog, comments = [], isLiked = false, recen
                         <span className="hidden md:inline text-site-border">/</span>
                         <Link
                             href={isTr ? '/blog' : '/blog?lang=en'}
+                            prefetch
                             className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-mono font-medium text-site-muted hover:text-site-accent transition-colors shrink-0"
                         >
                             <BookOpen className="w-3.5 h-3.5 text-site-accent" />
@@ -244,9 +323,10 @@ export default function BlogDetail({ blog, comments = [], isLiked = false, recen
                 <div className="my-10 p-5 rounded-2xl border border-site-border bg-site-card flex flex-wrap items-center justify-between gap-4">
                     <div className="flex items-center gap-3">
                         <button
+                            type="button"
                             onClick={handleToggleLike}
-                            disabled={likeProcessing}
-                            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-mono font-bold transition-all ${
+                            aria-pressed={liked}
+                            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-mono font-bold transition-all active:scale-95 cursor-pointer ${
                                 liked
                                     ? 'bg-rose-500/20 text-rose-400 border border-rose-500/40 shadow-lg shadow-rose-950/30'
                                     : 'bg-site-bg border border-site-border text-site-muted hover:text-rose-400 hover:border-rose-400/40'
@@ -263,6 +343,11 @@ export default function BlogDetail({ blog, comments = [], isLiked = false, recen
                                 ? `Bu makaleyi ${likesCount} kişi beğendi.`
                                 : `${likesCount} ${likesCount === 1 ? 'person' : 'people'} liked this article.`}
                         </span>
+                        {likeError && (
+                            <span className="text-xs font-mono text-rose-400">
+                                {likeError}
+                            </span>
+                        )}
                     </div>
 
                     <a
@@ -457,6 +542,7 @@ export default function BlogDetail({ blog, comments = [], isLiked = false, recen
                             </h3>
                             <Link
                                 href={isTr ? '/blog' : '/blog?lang=en'}
+                                prefetch
                                 className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-mono font-semibold text-site-accent hover:text-site-accent-hover transition-colors group shrink-0"
                             >
                                 <span>{isTr ? 'Tüm Blog Yazıları' : 'All Blog Posts'}</span>
@@ -468,6 +554,7 @@ export default function BlogDetail({ blog, comments = [], isLiked = false, recen
                                 <Link
                                     key={item.id}
                                     href={isTr ? `/blog/${item.slug}` : `/blog/${item.slug_en || item.slug}${(!item.slug_en || item.slug_en === item.slug) ? '?lang=en' : ''}`}
+                                    prefetch
                                     className="p-4 rounded-lg border border-site-border bg-site-card hover:border-site-accent transition-all group"
                                 >
                                     <div className="text-xs font-mono text-site-muted mb-1">

@@ -92,7 +92,7 @@ class HandleInertiaRequests extends Middleware
                     'notice' => $configured && ! $isAdminRequest,
                 ];
             },
-            'dbHealth' => function () {
+            'dbHealth' => function () use ($isAdminRequest) {
                 $driver = DB::connection()->getDriverName();
                 $label = match ($driver) {
                     'mariadb' => 'MariaDB',
@@ -102,6 +102,14 @@ class HandleInertiaRequests extends Middleware
                     'sqlsrv' => 'SQL Server',
                     default => strtoupper($driver),
                 };
+
+                if (! $isAdminRequest) {
+                    return [
+                        'driver' => $driver,
+                        'label' => $label,
+                        'connected' => true,
+                    ];
+                }
 
                 try {
                     DB::connection()->getPdo();

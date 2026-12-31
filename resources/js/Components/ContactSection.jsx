@@ -1,6 +1,6 @@
 import { trackEvent } from '../utils/analytics';
-import React, { useState } from 'react';
-import { useForm, usePage } from '@inertiajs/react';
+import React, { useState, useEffect } from 'react';
+import { usePage } from '@inertiajs/react';
 import { Send, CheckCircle2, Mail, Loader2, ShieldAlert } from 'lucide-react';
 import { GithubIcon, LinkedinIcon, WhatsappIcon } from './Icons';
 import SocialIcon from './SocialIcon';
@@ -10,8 +10,9 @@ export default function ContactSection({ profile, lang, socials = [] }) {
     const { hpTimestamp = '' } = usePage().props;
     const isTr = lang === 'tr';
     const [statusMsg, setStatusMsg] = useState(null);
-
-    const { data, setData, post, processing, errors, reset } = useForm({
+    const [processing, setProcessing] = useState(false);
+    const [errors, setErrors] = useState({});
+    const [data, setDataState] = useState({
         name: '',
         email: '',
         subject: '',
@@ -22,27 +23,72 @@ export default function ContactSection({ profile, lang, socials = [] }) {
         turnstile_token: '',
     });
 
-    React.useEffect(() => {
-        setData('lang', lang || 'tr');
+    const setData = (key, value) => {
+        setDataState((prev) => ({ ...prev, [key]: value }));
+    };
+
+    useEffect(() => {
+        setDataState((prev) => ({ ...prev, lang: lang || 'tr' }));
     }, [lang]);
 
-    const handleSubmit = (e) => {
+    useEffect(() => {
+        if (hpTimestamp) {
+            setDataState((prev) => ({ ...prev, _hp_timestamp: hpTimestamp }));
+        }
+    }, [hpTimestamp]);
+
+    const handleSubmit = async (e) => {
         e.preventDefault();
-        post('/contact', {
-            preserveScroll: true,
-            onSuccess: () => {
-                trackEvent('generate_lead', { language: lang });
-                reset();
-                setStatusMsg(
-                    isTr
-                        ? 'Mesajınız başarıyla iletildi! En kısa sürede geri dönüş yapacağım.'
-                        : 'Your message has been sent successfully! I will get back to you shortly.'
-                );
-            },
-            onError: () => {
-                setStatusMsg(null);
-            },
-        });
+        if (processing) return;
+
+        setProcessing(true);
+        setErrors({});
+        setStatusMsg(null);
+
+        try {
+            await window.axios.post('/api/contact', data);
+            trackEvent('generate_lead', { language: lang });
+            setDataState({
+                name: '',
+                email: '',
+                subject: '',
+                message: '',
+                lang: lang || 'tr',
+                _hp_field: '',
+                _hp_timestamp: hpTimestamp,
+                turnstile_token: '',
+            });
+            setStatusMsg(
+                isTr
+                    ? 'Mesajınız başarıyla iletildi! En kısa sürede geri dönüş yapacağım.'
+                    : 'Your message has been sent successfully! I will get back to you shortly.'
+            );
+        } catch (err) {
+            const status = err.response?.status;
+            if (status === 422 && err.response?.data?.errors) {
+                const normalized = {};
+                Object.entries(err.response.data.errors).forEach(([key, value]) => {
+                    normalized[key] = Array.isArray(value) ? value[0] : String(value);
+                });
+                setErrors(normalized);
+            } else if (status === 429) {
+                setErrors({
+                    bot: isTr
+                        ? 'Çok sık mesaj gönderdiniz. Lütfen bir dakika bekleyip tekrar deneyin.'
+                        : 'Too many submissions. Please wait a minute and try again.',
+                });
+            } else {
+                setErrors({
+                    bot: err.response?.data?.message || (
+                        isTr
+                            ? 'Mesaj gönderilirken bir hata oluştu. Lütfen tekrar deneyin.'
+                            : 'An error occurred while sending your message. Please try again.'
+                    ),
+                });
+            }
+        } finally {
+            setProcessing(false);
+        }
     };
 
     return (
