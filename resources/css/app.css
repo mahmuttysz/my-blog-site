@@ -401,3 +401,41 @@ html:not(.dark) .radial-glow {
         scroll-behavior: auto;
     }
 }
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(4px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes progressSlide {
+    0% {
+        transform: translateX(-100%);
+    }
+    50% {
+        transform: translateX(40%);
+    }
+    100% {
+        transform: translateX(220%);
+    }
+}
+
+.animate-fadeIn {
+    animation: fadeIn 180ms ease-out both;
+}
+
+.animate-progressSlide {
+    animation: progressSlide 1.15s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .animate-fadeIn,
+    .animate-progressSlide {
+        animation: none;
+    }
+}

@@ -64,6 +64,11 @@ class AiSettingController extends Controller
                     'label' => 'Cloudflare analytics',
                     'description' => 'Cloudflare GraphQL analytics sorgusundan neuron kullanimini hesaplar.',
                 ],
+                [
+                    'value' => AiBalanceFormat::HandlerAnthropicAnalytics,
+                    'label' => 'Anthropic harcama raporu',
+                    'description' => 'Anthropic Admin API anahtari (sk-ant-admin...) ile aylik harcama ve token kullanimini okur.',
+                ],
             ],
         ]);
     }
@@ -71,9 +76,29 @@ class AiSettingController extends Controller
     /**
      * Remaining balance and recent usage. Secrets stay on the server.
      */
-    public function usage(AiUsage $usage): JsonResponse
+    public function usage(Request $request, AiUsage $usage): JsonResponse
     {
-        return response()->json($usage->report());
+        $filters = $request->validate([
+            'preset' => ['nullable', 'string', 'in:24h,today,7d,30d,month,custom'],
+            'from' => ['nullable', 'string', 'max:40'],
+            'to' => ['nullable', 'string', 'max:40'],
+        ]);
+
+        return response()->json($usage->report($filters));
+    }
+
+    /**
+     * Spending summary across all configured providers. Secrets stay on the server.
+     */
+    public function spending(Request $request, AiUsage $usage): JsonResponse
+    {
+        $filters = $request->validate([
+            'preset' => ['nullable', 'string', 'in:24h,today,7d,30d,month,custom'],
+            'from' => ['nullable', 'string', 'max:40'],
+            'to' => ['nullable', 'string', 'max:40'],
+        ]);
+
+        return response()->json($usage->spendingReport($filters));
     }
 
     /**
@@ -149,7 +174,12 @@ class AiSettingController extends Controller
         $validated = $request->validated();
 
         $provider = DB::transaction(function () use ($validated): AiProvider {
-            $provider = AiProvider::query()->create($this->attributes($validated, filled($validated['api_key'] ?? null) ? $validated['api_key'] : null));
+            $adminApiKey = filled($validated['admin_api_key'] ?? null) ? $validated['admin_api_key'] : null;
+            $provider = AiProvider::query()->create($this->attributes(
+                $validated,
+                filled($validated['api_key'] ?? null) ? $validated['api_key'] : null,
+                $adminApiKey,
+            ));
             $this->replaceModels($provider, $validated['models']);
 
             return $provider;
@@ -173,19 +203,27 @@ class AiSettingController extends Controller
     {
         $validated = $request->validated();
         $clearKey = $request->boolean('clear_api_key');
+        $clearAdminKey = $request->boolean('clear_admin_api_key');
         $apiKey = null;
+        $adminApiKey = null;
 
-        if ($clearKey) {
-            $apiKey = null;
-        } elseif (filled($validated['api_key'] ?? null)) {
+        if (! $clearKey && filled($validated['api_key'] ?? null)) {
             $apiKey = $validated['api_key'];
         }
 
-        DB::transaction(function () use ($provider, $validated, $clearKey, $apiKey): void {
-            $attributes = $this->attributes($validated, $apiKey);
+        if (! $clearAdminKey && filled($validated['admin_api_key'] ?? null)) {
+            $adminApiKey = $validated['admin_api_key'];
+        }
+
+        DB::transaction(function () use ($provider, $validated, $clearKey, $clearAdminKey, $apiKey, $adminApiKey): void {
+            $attributes = $this->attributes($validated, $apiKey, $adminApiKey);
 
             if (! $clearKey && ! filled($validated['api_key'] ?? null)) {
                 unset($attributes['api_key']);
+            }
+
+            if (! $clearAdminKey && ! filled($validated['admin_api_key'] ?? null)) {
+                unset($attributes['admin_api_key']);
             }
 
             $provider->update($attributes);
@@ -301,7 +339,7 @@ class AiSettingController extends Controller
      * @param  array<string, mixed>  $validated
      * @return array<string, mixed>
      */
-    private function attributes(array $validated, ?string $apiKey): array
+    private function attributes(array $validated, ?string $apiKey, ?string $adminApiKey = null): array
     {
         $format = AiBalanceFormat::query()->where('slug', $validated['balance_format'])->first();
         $balanceUrl = trim((string) ($validated['balance_url'] ?? ''));
@@ -318,6 +356,7 @@ class AiSettingController extends Controller
                 : ($balanceUrl === '' ? null : rtrim($balanceUrl, '/')),
             'is_enabled' => $validated['is_enabled'],
             'api_key' => $apiKey,
+            'admin_api_key' => $validated['driver'] === AiProvider::DriverAnthropic ? $adminApiKey : null,
             'account_id' => $validated['driver'] === AiProvider::DriverCloudflare && $accountId !== '' ? $accountId : null,
         ];
     }
@@ -366,6 +405,7 @@ class AiSettingController extends Controller
             'balance_url' => $provider->balance_url ?? '',
             'is_enabled' => $provider->is_enabled,
             'has_api_key' => filled($provider->api_key),
+            'has_admin_api_key' => filled($provider->admin_api_key),
             'account_id' => $provider->account_id ?? '',
             'models' => $provider->models->map(fn (AiModel $model): array => [
                 'id' => $model->id,

@@ -33,6 +33,8 @@ trait ValidatesAiProvider
             'is_enabled' => ['required', 'boolean'],
             'api_key' => ['nullable', 'string', 'max:500'],
             'clear_api_key' => ['sometimes', 'boolean'],
+            'admin_api_key' => ['nullable', 'string', 'max:500'],
+            'clear_admin_api_key' => ['sometimes', 'boolean'],
             'account_id' => ['exclude_unless:driver,'.AiProvider::DriverCloudflare, 'required', 'string', 'max:64'],
             'models' => ['required', 'array', 'min:1', 'max:30'],
             'models.*.id' => ['nullable', 'integer'],
@@ -67,6 +69,7 @@ trait ValidatesAiProvider
             'balance_url.starts_with' => 'Bakiye adresi https ile başlamalı.',
             'is_enabled.required' => 'Servisin açık ya da kapalı olduğunu belirtin.',
             'api_key.max' => 'API anahtarı en fazla 500 karakter olabilir.',
+            'admin_api_key.max' => 'Admin API anahtarı en fazla 500 karakter olabilir.',
             'account_id.required' => 'Cloudflare için hesap kimliği yazın.',
             'account_id.max' => 'Hesap kimliği en fazla 64 karakter olabilir.',
             'models.required' => 'En az bir model yazın.',
@@ -108,7 +111,9 @@ trait ValidatesAiProvider
                     ->first();
                 $balanceUrl = trim((string) $this->input('balance_url', ''));
 
-                if ($format instanceof AiBalanceFormat && $format->handler !== AiBalanceFormat::HandlerNone && $balanceUrl === '') {
+                if ($format instanceof AiBalanceFormat
+                    && ! in_array($format->handler, [AiBalanceFormat::HandlerNone, AiBalanceFormat::HandlerAnthropicAnalytics], true)
+                    && $balanceUrl === '') {
                     $validator->errors()->add('balance_url', 'Bakiye adresi yazın.');
                 }
 

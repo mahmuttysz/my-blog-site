@@ -43,6 +43,7 @@ class AiProvider extends Model
         'balance_format',
         'is_enabled',
         'api_key',
+        'admin_api_key',
         'account_id',
     ];
 
@@ -51,6 +52,7 @@ class AiProvider extends Model
      */
     protected $hidden = [
         'api_key',
+        'admin_api_key',
     ];
 
     /**
@@ -64,6 +66,19 @@ class AiProvider extends Model
      * Encrypt the API key, and treat a value saved under another app key as missing.
      */
     protected function apiKey(): Attribute
+    {
+        return $this->encryptedSecretAttribute();
+    }
+
+    /**
+     * Encrypt the optional Admin API key (e.g. Anthropic sk-ant-admin...) for usage/cost reports.
+     */
+    protected function adminApiKey(): Attribute
+    {
+        return $this->encryptedSecretAttribute();
+    }
+
+    private function encryptedSecretAttribute(): Attribute
     {
         return Attribute::make(
             get: function (mixed $value): ?string {
@@ -179,5 +194,47 @@ class AiProvider extends Model
         }
 
         return preg_replace('#/credits/?$#', '/key', $balanceUrl);
+    }
+
+    /**
+     * Admin API key used to query Anthropic organization cost and usage reports.
+     */
+    public function anthropicAdminKey(): ?string
+    {
+        if (filled($this->admin_api_key)) {
+            return (string) $this->admin_api_key;
+        }
+
+        if (filled($this->api_key) && str_starts_with((string) $this->api_key, 'sk-ant-admin')) {
+            return (string) $this->api_key;
+        }
+
+        return null;
+    }
+
+    /**
+     * Base URL for Anthropic Admin API endpoints.
+     */
+    private function anthropicAdminBaseUrl(): string
+    {
+        $url = rtrim((string) (filled($this->balance_url) ? $this->balance_url : $this->base_url), '/');
+
+        return (string) preg_replace('#/organizations/(?:cost_report|usage_report/messages)$#', '', $url);
+    }
+
+    /**
+     * Anthropic organization cost report URL.
+     */
+    public function anthropicCostReportUrl(): string
+    {
+        return $this->anthropicAdminBaseUrl().'/organizations/cost_report';
+    }
+
+    /**
+     * Anthropic organization messages usage report URL.
+     */
+    public function anthropicUsageReportUrl(): string
+    {
+        return $this->anthropicAdminBaseUrl().'/organizations/usage_report/messages';
     }
 }

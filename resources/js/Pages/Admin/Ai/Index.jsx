@@ -1,8 +1,9 @@
-﻿import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Head, router, usePage } from '@inertiajs/react';
 import { ChevronDown, Plus, Save, Trash2 } from 'lucide-react';
 import AdminLayout from '../../../Layouts/AdminLayout';
 import UsagePanel from './UsagePanel';
+import SpendingPanel from './SpendingPanel';
 
 const inputClass = 'w-full px-3.5 py-2.5 rounded-lg border border-site-border bg-site-bg text-slate-100 text-sm focus:border-site-accent outline-none disabled:cursor-not-allowed disabled:opacity-50';
 const quietButton = 'inline-flex items-center gap-1.5 rounded-lg border border-site-border px-3 py-1.5 text-xs text-slate-200 hover:border-site-accent disabled:opacity-50';
@@ -83,6 +84,8 @@ const emptyDraft = (provider) => ({
     is_enabled: provider.is_enabled,
     api_key: '',
     clear_api_key: false,
+    admin_api_key: '',
+    clear_admin_api_key: false,
     account_id: provider.account_id || '',
     models: provider.models.map((model) => ({ ...model })),
 });
@@ -97,6 +100,8 @@ const blankProviderDraft = (defaultFormat) => ({
     is_enabled: true,
     api_key: '',
     clear_api_key: false,
+    admin_api_key: '',
+    clear_admin_api_key: false,
     account_id: '',
     models: [{ id: null, identifier: '', kind: 'text', is_enabled: true, is_default: true }],
 });
@@ -175,6 +180,7 @@ function Panel({ title, action, children }) {
 function ProviderForm({
     draft,
     hasApiKey = false,
+    hasAdminApiKey = false,
     slugLocked = false,
     formatOptions = [],
     discoveredModels = [],
@@ -196,7 +202,7 @@ function ProviderForm({
     saveLabel = 'Kaydet',
 }) {
     const selectedFormat = useMemo(() => formatOptions.find((item) => item.slug === draft.balance_format) || null, [formatOptions, draft.balance_format]);
-    const requiresBalanceUrl = selectedFormat ? selectedFormat.handler !== 'none' : true;
+    const requiresBalanceUrl = selectedFormat ? !['none', 'anthropic_analytics'].includes(selectedFormat.handler) : true;
     const [discoverKindFilter, setDiscoverKindFilter] = useState('all');
     const [discoverSearch, setDiscoverSearch] = useState('');
     useEffect(() => {
@@ -313,9 +319,17 @@ function ProviderForm({
                             <input type="text" value={draft.account_id} onChange={(event) => apply({ account_id: event.target.value })} className={inputClass} />
                         </Field>
                     )}
+                    {draft.driver === 'anthropic' && (
+                        <Field label="Admin API anahtarı (Harcama)" hint="Opsiyonel. sk-ant-admin... anahtarı girilirse aylık harcama ve token raporları okunur.">
+                            <input type="password" autoComplete="new-password" value={draft.admin_api_key || ''} onChange={(event) => apply({ admin_api_key: event.target.value, clear_admin_api_key: false })} placeholder={hasAdminApiKey ? 'Kayıtlı admin anahtarı duruyor' : 'sk-ant-admin...'} className={inputClass} />
+                        </Field>
+                    )}
                 </div>
                 {hasApiKey && (
                     <Switch tone="danger" label="Kayıtlı anahtarı sil" checked={draft.clear_api_key} onChange={(event) => apply({ clear_api_key: event.target.checked, api_key: '' })} />
+                )}
+                {draft.driver === 'anthropic' && hasAdminApiKey && (
+                    <Switch tone="danger" label="Kayıtlı admin anahtarını sil" checked={draft.clear_admin_api_key} onChange={(event) => apply({ clear_admin_api_key: event.target.checked, admin_api_key: '' })} />
                 )}
             </Panel>
 
@@ -510,6 +524,11 @@ export default function AiSettingsIndex({ providers, formats = [], format_handle
     const [slugTouched, setSlugTouched] = useState(false);
     const [saving, setSaving] = useState('');
     const [tab, setTab] = useState('settings');
+    const [visitedTabs, setVisitedTabs] = useState(() => ({ settings: true }));
+    const switchTab = (nextTab) => {
+        setTab(nextTab);
+        setVisitedTabs((current) => (current[nextTab] ? current : { ...current, [nextTab]: true }));
+    };
     const [openSlug, setOpenSlug] = useState(null);
     const [openFormat, setOpenFormat] = useState(null);
     const [discoveringKey, setDiscoveringKey] = useState('');
@@ -675,11 +694,17 @@ export default function AiSettingsIndex({ providers, formats = [], format_handle
                     {[
                         ['settings', 'Servisler', providers.length],
                         ['usage', 'Kullanım', null],
+                        ['spending', 'Harcama', null],
                         ['formats', 'Bakiye biçimleri', formats.length],
                     ].map(([id, label, count]) => (
-                        <button key={id} type="button" onClick={() => setTab(id)} className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-semibold ${tab === id ? 'bg-site-card text-white' : 'text-slate-400 hover:text-white'}`}>
+                        <button
+                            key={id}
+                            type="button"
+                            onClick={() => switchTab(id)}
+                            className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-semibold transition-all duration-150 active:scale-[0.98] ${tab === id ? 'bg-site-card text-white shadow-sm' : 'text-slate-400 hover:bg-site-card/40 hover:text-white'}`}
+                        >
                             <span>{label}</span>
-                            {count !== null ? <span className={`rounded-full px-1.5 text-[11px] ${tab === id ? 'bg-site-bg text-slate-300' : 'text-slate-500'}`}>{count}</span> : null}
+                            {count !== null ? <span className={`rounded-full px-1.5 text-[11px] transition-colors ${tab === id ? 'bg-site-bg text-slate-300' : 'text-slate-500'}`}>{count}</span> : null}
                         </button>
                     ))}
                 </div>
@@ -690,7 +715,17 @@ export default function AiSettingsIndex({ providers, formats = [], format_handle
                     </div>
                 )}
 
-                {tab === 'usage' && <UsagePanel adminPrefix={adminPrefix} />}
+                {visitedTabs.usage && (
+                    <div className={tab === 'usage' ? 'block transition-opacity duration-200' : 'hidden'}>
+                        <UsagePanel adminPrefix={adminPrefix} />
+                    </div>
+                )}
+
+                {visitedTabs.spending && (
+                    <div className={tab === 'spending' ? 'block transition-opacity duration-200' : 'hidden'}>
+                        <SpendingPanel adminPrefix={adminPrefix} />
+                    </div>
+                )}
 
                 {tab === 'formats' && (
                     <div className="space-y-3">
@@ -805,6 +840,7 @@ export default function AiSettingsIndex({ providers, formats = [], format_handle
                                     <ProviderForm
                                         draft={draft}
                                         hasApiKey={provider.has_api_key}
+                                        hasAdminApiKey={provider.has_admin_api_key}
                                         slugLocked
                                         formatOptions={enabledFormats}
                                         discoveredModels={discoveredCatalogs[provider.slug] || []}
