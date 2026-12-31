@@ -141,6 +141,7 @@ Route::middleware(['auth', 'auth.session', 'admin.noindex', 'password.changed'])
         Route::get('/ai-settings', [AiSettingController::class, 'index'])->name('ai-settings.index');
         Route::post('/ai-settings', [AiSettingController::class, 'store'])->name('ai-settings.store');
         Route::get('/ai-settings/usage', [AiSettingController::class, 'usage'])->middleware('throttle:20,1')->name('ai-settings.usage');
+        Route::get('/ai-settings/spending', [AiSettingController::class, 'spending'])->middleware('throttle:20,1')->name('ai-settings.spending');
         Route::post('/ai-settings/models/discover', [AiSettingController::class, 'discoverModels'])->middleware('throttle:20,1')->name('ai-settings.models.discover');
         Route::put('/ai-settings/{provider}', [AiSettingController::class, 'update'])->name('ai-settings.update');
         Route::delete('/ai-settings/{provider}', [AiSettingController::class, 'destroy'])->name('ai-settings.destroy');

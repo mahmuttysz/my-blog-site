@@ -21,7 +21,7 @@ createInertiaApp({
         root.render(<App {...props} />);
     },
     progress: {
-        delay: 300,
+        delay: 80,
         color: '#38bdf8',
         showSpinner: false,
     },

@@ -707,6 +707,214 @@ class AiSettingTest extends TestCase
         Http::assertSentCount(1);
     }
 
+    public function test_anthropic_usage_skips_with_admin_key_hint_when_admin_key_is_missing(): void
+    {
+        AiProvider::factory()->create([
+            'slug' => 'claude',
+            'name' => 'Claude',
+            'driver' => AiProvider::DriverAnthropic,
+            'balance_format' => AiProvider::BalanceAnthropic,
+            'base_url' => 'https://api.anthropic.com/v1',
+            'balance_url' => null,
+            'api_key' => 'sk-ant-api03-regular-key',
+            'admin_api_key' => null,
+        ]);
+
+        Http::preventStrayRequests();
+
+        $superadmin = User::factory()->create(['role' => 'superadmin']);
+        $response = $this->actingAs($superadmin)->getJson('/admin/ai-settings/usage');
+
+        $response->assertOk();
+        $claude = collect($response->json('providers'))->firstWhere('slug', 'claude');
+        $this->assertIsArray($claude);
+        $this->assertFalse($claude['ok']);
+        $this->assertTrue($claude['skipped']);
+        $this->assertStringContainsString('sk-ant-admin', $claude['message']);
+        Http::assertNothingSent();
+    }
+
+    public function test_anthropic_usage_and_spending_parse_cost_and_token_reports_with_admin_key(): void
+    {
+        AiProvider::query()->where('slug', 'openrouter')->firstOrFail()->update([
+            'api_key' => 'openrouter-secret',
+        ]);
+        AiProvider::factory()->create([
+            'slug' => 'claude',
+            'name' => 'Claude',
+            'driver' => AiProvider::DriverAnthropic,
+            'balance_format' => AiProvider::BalanceAnthropic,
+            'base_url' => 'https://api.anthropic.com/v1',
+            'balance_url' => null,
+            'api_key' => 'sk-ant-api03-regular-key',
+            'admin_api_key' => 'sk-ant-admin01-secret',
+        ]);
+
+        $today = now('UTC')->toDateString();
+
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://api.anthropic.com/v1/organizations/cost_report*' => Http::response([
+                'data' => [
+                    [
+                        'starting_at' => $today.'T00:00:00Z',
+                        'ending_at' => $today.'T23:59:59Z',
+                        'results' => [
+                            ['amount' => '250', 'currency' => 'USD'],
+                            ['amount' => '75.5', 'currency' => 'USD'],
+                        ],
+                    ],
+                ],
+                'has_more' => false,
+            ]),
+            'https://api.anthropic.com/v1/organizations/usage_report/messages*' => Http::response([
+                'data' => [
+                    [
+                        'starting_at' => $today.'T00:00:00Z',
+                        'ending_at' => $today.'T23:59:59Z',
+                        'results' => [
+                            [
+                                'uncached_input_tokens' => 1200,
+                                'output_tokens' => 450,
+                                'cache_read_input_tokens' => 300,
+                                'cache_creation' => [
+                                    'ephemeral_5m_input_tokens' => 100,
+                                    'ephemeral_1h_input_tokens' => 0,
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+                'has_more' => false,
+            ]),
+            'https://openrouter.ai/api/v1/credits' => Http::response([
+                'data' => [
+                    'total_credits' => 10,
+                    'total_usage' => 1.25,
+                ],
+            ]),
+            '*' => Http::response([], 401),
+        ]);
+
+        $superadmin = User::factory()->create(['role' => 'superadmin']);
+        $usage = $this->actingAs($superadmin)->getJson('/admin/ai-settings/usage');
+        $usage->assertOk();
+
+        $claude = collect($usage->json('providers'))->firstWhere('slug', 'claude');
+        $this->assertIsArray($claude);
+        $this->assertTrue($claude['ok']);
+        $this->assertSame('3,26', $claude['remaining']);
+        $this->assertSame('Bu ay harcanan', $claude['remaining_label']);
+        $this->assertSame('USD', $claude['unit']);
+        $this->assertCount(1, $claude['daily']);
+        $this->assertSame($today, $claude['daily'][0]['date']);
+
+        $labels = collect($claude['lines'])->pluck('value', 'label')->all();
+        $this->assertSame('1.200', $labels['Girdi token']);
+        $this->assertSame('450', $labels['Çıktı token']);
+        $this->assertSame('300', $labels['Önbellek okuma']);
+        $this->assertSame('100', $labels['Önbellek yazma']);
+
+        $spending = $this->actingAs($superadmin)->getJson('/admin/ai-settings/spending');
+        $spending->assertOk();
+        $spending->assertJsonPath('has_spend_data', true);
+        $this->assertEqualsWithDelta(4.505, (float) $spending->json('total_spend_usd'), 0.001);
+        $this->assertSame('4,51', $spending->json('total_spend_formatted'));
+
+        Http::assertSent(fn (Request $request): bool => str_starts_with($request->url(), 'https://api.anthropic.com/v1/organizations/cost_report')
+            && $request->hasHeader('x-api-key', 'sk-ant-admin01-secret')
+            && $request->hasHeader('anthropic-version', '2023-06-01'));
+    }
+
+    public function test_superadmin_can_save_and_clear_anthropic_admin_api_key(): void
+    {
+        $superadmin = User::factory()->create(['role' => 'superadmin']);
+        $provider = AiProvider::factory()->create([
+            'slug' => 'claude',
+            'name' => 'Claude',
+            'driver' => AiProvider::DriverAnthropic,
+            'balance_format' => AiProvider::BalanceAnthropic,
+            'base_url' => 'https://api.anthropic.com/v1',
+            'balance_url' => null,
+            'api_key' => 'sk-ant-api03-regular-key',
+            'admin_api_key' => null,
+        ]);
+        $provider->models()->create([
+            'identifier' => 'claude-3-5-sonnet-latest',
+            'kind' => AiModel::Text,
+            'is_enabled' => true,
+            'is_default' => true,
+            'sort_order' => 0,
+        ]);
+
+        $this->actingAs($superadmin)->put('/admin/ai-settings/claude', [
+            ...$this->payload($provider, ''),
+            'admin_api_key' => 'sk-ant-admin01-saved',
+        ])->assertRedirect(route('admin.ai-settings.index'));
+
+        $provider->refresh();
+        $this->assertSame('sk-ant-admin01-saved', $provider->admin_api_key);
+        $this->assertNotSame('sk-ant-admin01-saved', $provider->getRawOriginal('admin_api_key'));
+
+        $this->actingAs($superadmin)->get('/admin/ai-settings')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('providers', fn ($providers): bool => collect($providers)->firstWhere('slug', 'claude')['has_admin_api_key'] === true
+                    && ! array_key_exists('admin_api_key', collect($providers)->firstWhere('slug', 'claude'))));
+
+        $this->actingAs($superadmin)->put('/admin/ai-settings/claude', [
+            ...$this->payload($provider, ''),
+            'clear_admin_api_key' => true,
+        ])->assertRedirect(route('admin.ai-settings.index'));
+
+        $this->assertNull($provider->fresh()->admin_api_key);
+    }
+
+    public function test_usage_accepts_custom_datetime_filter_and_returns_hourly_bucket_and_summary(): void
+    {
+        AiProvider::factory()->create([
+            'slug' => 'claude',
+            'name' => 'Claude',
+            'driver' => AiProvider::DriverAnthropic,
+            'balance_format' => AiProvider::BalanceAnthropic,
+            'base_url' => 'https://api.anthropic.com/v1',
+            'balance_url' => null,
+            'api_key' => 'sk-ant-api03-regular-key',
+            'admin_api_key' => 'sk-ant-admin01-secret',
+        ]);
+
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://api.anthropic.com/v1/organizations/cost_report*' => Http::response([
+                'data' => [
+                    [
+                        'starting_at' => '2026-12-30T10:00:00Z',
+                        'ending_at' => '2026-12-30T11:00:00Z',
+                        'results' => [['amount' => '150', 'currency' => 'USD']],
+                    ],
+                ],
+                'has_more' => false,
+            ]),
+            'https://api.anthropic.com/v1/organizations/usage_report/messages*' => Http::response([
+                'data' => [],
+                'has_more' => false,
+            ]),
+            '*' => Http::response([], 401),
+        ]);
+
+        $superadmin = User::factory()->create(['role' => 'superadmin']);
+        $response = $this->actingAs($superadmin)->getJson('/admin/ai-settings/usage?preset=custom&from=2026-12-30%2009:00&to=2026-12-30%2018:00');
+
+        $response->assertOk();
+        $response->assertJsonPath('range.preset', 'custom');
+        $response->assertJsonPath('range.bucket', '1h');
+        $response->assertJsonPath('summary.ok_count', 1);
+        $response->assertJsonPath('summary.spend_usd_formatted', '1,50');
+
+        Http::assertSent(fn (Request $request): bool => str_starts_with($request->url(), 'https://api.anthropic.com/v1/organizations/cost_report')
+            && str_contains($request->url(), 'bucket_width=1h'));
+    }
+
     /**
      * @return array<string, mixed>
      */

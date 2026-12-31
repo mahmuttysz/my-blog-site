@@ -14,6 +14,8 @@ class AiBalanceFormat extends Model
 
     public const HandlerCloudflareAnalytics = 'cloudflare_analytics';
 
+    public const HandlerAnthropicAnalytics = 'anthropic_analytics';
+
     /**
      * @var array<int, string>
      */
@@ -50,6 +52,7 @@ class AiBalanceFormat extends Model
             self::HandlerBalanceInfos,
             self::HandlerCreditsApi,
             self::HandlerCloudflareAnalytics,
+            self::HandlerAnthropicAnalytics,
         ];
     }
 }

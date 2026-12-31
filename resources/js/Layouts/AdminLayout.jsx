@@ -29,20 +29,41 @@ import PwaInstallPrompt from '../Components/PwaInstallPrompt';
 import AdminAiChat from '../Components/AdminAiChat';
 
 export default function AdminLayout({ children, title, fullWidth = false, noScroll = false }) {
-    const { auth, unreadContactsCount, unreadMailboxCount, pendingCommentsCount, blockedBotsCount, flash, adminPrefix = 'admin', dbHealth } = usePage().props;
+    const page = usePage();
+    const { auth, unreadContactsCount, unreadMailboxCount, pendingCommentsCount, blockedBotsCount, flash, adminPrefix = 'admin', dbHealth } = page.props;
     const [mobileOpen, setMobileOpen] = useState(false);
     const [dismissedFlash, setDismissedFlash] = useState({});
+    const [isNavigating, setIsNavigating] = useState(false);
 
     // Reset dismissed state on every new Inertia response (even if flash message text is identical)
     useEffect(() => {
         setDismissedFlash({});
     }, [flash]);
 
+    useEffect(() => {
+        const removeStart = router.on('start', (event) => {
+            if (!event.detail?.visit?.prefetch) {
+                setIsNavigating(true);
+            }
+        });
+        const stopNavigating = () => setIsNavigating(false);
+        const removeFinish = router.on('finish', stopNavigating);
+        const removeCancel = router.on('cancel', stopNavigating);
+        const removeError = router.on('error', stopNavigating);
+
+        return () => {
+            removeStart();
+            removeFinish();
+            removeCancel();
+            removeError();
+        };
+    }, []);
+
     const dismissAlert = (type) => {
         setDismissedFlash((prev) => ({ ...prev, [type]: true }));
     };
 
-    const currentUrl = window.location.pathname;
+    const currentUrl = (page.url || window.location.pathname).split('?')[0];
 
     const role = auth?.user?.role || 'editor';
     const isSuperAdmin = role === 'superadmin';
@@ -165,8 +186,10 @@ export default function AdminLayout({ children, title, fullWidth = false, noScro
                             <Link
                                 key={item.href}
                                 href={item.href}
+                                prefetch
+                                cacheFor="30s"
                                 onClick={() => setMobileOpen(false)}
-                                className={`flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-all ${
+                                className={`flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-all duration-150 active:scale-[0.98] ${
                                     isActive
                                         ? 'bg-site-accent text-slate-950 font-semibold shadow-md shadow-site-accent/20'
                                         : 'text-slate-300 hover:text-white hover:bg-slate-850/80'
@@ -225,7 +248,9 @@ export default function AdminLayout({ children, title, fullWidth = false, noScro
 
                     <Link
                         href={`/${adminPrefix}/profile`}
-                        className="block px-3.5 py-2.5 rounded-lg bg-site-bg border border-site-border/80 hover:border-site-accent/60 transition-colors group"
+                        prefetch
+                        cacheFor="30s"
+                        className="block px-3.5 py-2.5 rounded-lg bg-site-bg border border-site-border/80 hover:border-site-accent/60 transition-all duration-150 active:scale-[0.99] group"
                     >
                         <div className="flex items-center justify-between gap-2 mb-0.5">
                             <div className="flex items-center gap-2 min-w-0">
@@ -262,7 +287,12 @@ export default function AdminLayout({ children, title, fullWidth = false, noScro
             {/* Main Area */}
             <div className={`flex-1 flex flex-col min-w-0 font-sans ${noScroll ? 'md:h-screen md:overflow-hidden' : ''}`}>
                 {/* Top Bar */}
-                <header className="min-h-14 sm:h-16 px-4 sm:px-6 py-2.5 sm:py-0 border-b border-site-border bg-site-card/50 backdrop-blur-md flex items-center justify-between gap-3 shrink-0">
+                <header className="relative min-h-14 sm:h-16 px-4 sm:px-6 py-2.5 sm:py-0 border-b border-site-border bg-site-card/50 backdrop-blur-md flex items-center justify-between gap-3 shrink-0 overflow-hidden">
+                    {isNavigating && (
+                        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 overflow-hidden bg-site-accent/20">
+                            <div className="h-full w-1/3 bg-site-accent animate-progressSlide" />
+                        </div>
+                    )}
                     <h1 className="text-base sm:text-lg font-bold text-white tracking-tight truncate">
                         {title || 'Yönetim Paneli'}
                     </h1>
@@ -288,7 +318,7 @@ export default function AdminLayout({ children, title, fullWidth = false, noScro
                 </header>
 
                 {/* Main Content */}
-                <main className={`flex-1 w-full mx-auto p-3 sm:p-5 ${fullWidth ? 'max-w-[1700px]' : 'max-w-7xl'} ${noScroll ? 'md:flex md:flex-col md:min-h-0 md:overflow-hidden space-y-3' : 'space-y-4'}`}>
+                <main className={`flex-1 w-full mx-auto p-3 sm:p-5 transition-opacity duration-150 ${isNavigating ? 'opacity-75' : 'opacity-100'} ${fullWidth ? 'max-w-[1700px]' : 'max-w-7xl'} ${noScroll ? 'md:flex md:flex-col md:min-h-0 md:overflow-hidden space-y-3' : 'space-y-4'}`}>
                     {/* Flash messages */}
                     {flash?.success && !dismissedFlash.success && (
                         <div className="p-3.5 sm:p-4 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-sm flex items-center justify-between gap-3 shadow-sm animate-fadeIn">
@@ -341,7 +371,9 @@ export default function AdminLayout({ children, title, fullWidth = false, noScro
                         </div>
                     )}
 
-                    {children}
+                    <div key={currentUrl} className={`animate-fadeIn ${noScroll ? 'md:flex md:flex-col md:flex-1 md:min-h-0 space-y-3' : 'space-y-4'}`}>
+                        {children}
+                    </div>
                 </main>
 
                 {/* Admin Footer */}
@@ -375,6 +407,8 @@ export default function AdminLayout({ children, title, fullWidth = false, noScro
                             <span className="text-site-border/80">•</span>
                             <Link
                                 href={`/${adminPrefix}/mail-settings`}
+                                prefetch
+                                cacheFor="30s"
                                 className="text-slate-400 hover:text-site-accent transition-colors hidden sm:inline"
                             >
                                 E-posta Ayarları
@@ -382,6 +416,8 @@ export default function AdminLayout({ children, title, fullWidth = false, noScro
                             <span className="text-site-border/80 hidden sm:inline">•</span>
                             <Link
                                 href={`/${adminPrefix}/logs`}
+                                prefetch
+                                cacheFor="30s"
                                 className="text-slate-400 hover:text-site-accent transition-colors"
                             >
                                 Sistem Logları
