@@ -915,6 +915,67 @@ class AiSettingTest extends TestCase
             && str_contains($request->url(), 'bucket_width=1h'));
     }
 
+    public function test_anthropic_cost_report_follows_pagination_cursors(): void
+    {
+        AiProvider::factory()->create([
+            'slug' => 'claude',
+            'name' => 'Claude',
+            'driver' => AiProvider::DriverAnthropic,
+            'balance_format' => AiProvider::BalanceAnthropic,
+            'base_url' => 'https://api.anthropic.com/v1',
+            'balance_url' => null,
+            'api_key' => 'sk-ant-api03-regular-key',
+            'admin_api_key' => 'sk-ant-admin01-secret',
+        ]);
+
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://api.anthropic.com/v1/organizations/cost_report*' => function (Request $request) {
+                if (str_contains($request->url(), 'page=cursor-2')) {
+                    return Http::response([
+                        'data' => [
+                            [
+                                'starting_at' => '2026-12-15T00:00:00Z',
+                                'ending_at' => '2026-12-16T00:00:00Z',
+                                'results' => [['amount' => '200', 'currency' => 'USD']],
+                            ],
+                        ],
+                        'has_more' => false,
+                        'next_page' => null,
+                    ]);
+                }
+
+                return Http::response([
+                    'data' => [
+                        [
+                            'starting_at' => '2026-12-01T00:00:00Z',
+                            'ending_at' => '2026-12-02T00:00:00Z',
+                            'results' => [['amount' => '150', 'currency' => 'USD']],
+                        ],
+                    ],
+                    'has_more' => true,
+                    'next_page' => 'cursor-2',
+                ]);
+            },
+            'https://api.anthropic.com/v1/organizations/usage_report/messages*' => Http::response([
+                'data' => [],
+                'has_more' => false,
+            ]),
+            '*' => Http::response([], 401),
+        ]);
+
+        $superadmin = User::factory()->create(['role' => 'superadmin']);
+        $response = $this->actingAs($superadmin)->getJson('/admin/ai-settings/spending?preset=30d');
+
+        $response->assertOk();
+        $response->assertJsonPath('range.preset', '30d');
+        $claude = collect($response->json('providers'))->firstWhere('slug', 'claude');
+        $this->assertIsArray($claude);
+        $this->assertTrue($claude['ok']);
+        $this->assertSame('3,50', $claude['spend_formatted']);
+        $this->assertCount(2, $claude['daily']);
+    }
+
     /**
      * @return array<string, mixed>
      */

@@ -98,6 +98,7 @@ class AiUsage
 
         return [
             'fetched_at' => $report['fetched_at'],
+            'range' => $report['range'],
             'total_spend_usd' => round($totalSpend, 4),
             'total_spend_formatted' => $this->money($totalSpend),
             'has_spend_data' => $hasSpendData,
@@ -444,17 +445,17 @@ class AiUsage
             'anthropic-version' => '2023-06-01',
         ];
 
-        $costResponse = $this->getWithHeaders($provider->anthropicCostReportUrl(), $headers, $query);
+        $costResult = $this->fetchAnthropicBuckets($provider->anthropicCostReportUrl(), $headers, $query);
 
-        if ($costResponse === null) {
+        if ($costResult['status'] === 'connection_error') {
             return $this->fail($card, $provider->name.' harcama raporuna bağlanılamadı.');
         }
 
-        if (in_array($costResponse->status(), [401, 403], true)) {
+        if ($costResult['status'] === 'unauthorized') {
             return $this->fail($card, $provider->name.' Admin API anahtarı harcama raporunu okuyamadı. Anahtarın sk-ant-admin... formatında ve yetkili olduğundan emin olun.');
         }
 
-        if (! $costResponse->successful()) {
+        if ($costResult['status'] !== 'ok') {
             return $this->fail($card, $provider->name.' harcama raporu okunamadı.');
         }
 
@@ -465,49 +466,45 @@ class AiUsage
         $todaySpend = 0.0;
         $weekSpend = 0.0;
 
-        $costBuckets = $costResponse->json('data');
+        foreach ($costResult['buckets'] as $bucket) {
+            if (! is_array($bucket)) {
+                continue;
+            }
 
-        if (is_array($costBuckets)) {
-            foreach ($costBuckets as $bucket) {
-                if (! is_array($bucket)) {
+            $rawStart = (string) ($bucket['starting_at'] ?? '');
+            $dateKey = $bucketWidth === '1h' ? substr($rawStart, 0, 13).':00Z' : substr($rawStart, 0, 10);
+
+            if ($dateKey === '' || $dateKey === ':00Z') {
+                continue;
+            }
+
+            $bucketUsd = 0.0;
+            $results = is_array($bucket['results'] ?? null) ? $bucket['results'] : [];
+
+            foreach ($results as $row) {
+                if (! is_array($row)) {
                     continue;
                 }
 
-                $rawStart = (string) ($bucket['starting_at'] ?? '');
-                $dateKey = $bucketWidth === '1h' ? substr($rawStart, 0, 13).':00Z' : substr($rawStart, 0, 10);
+                $amount = $row['amount'] ?? null;
 
-                if ($dateKey === '' || $dateKey === ':00Z') {
-                    continue;
+                if (is_numeric($amount)) {
+                    // Anthropic cost_report returns USD amounts in cents (lowest currency unit).
+                    $bucketUsd += ((float) $amount) / 100;
                 }
+            }
 
-                $bucketUsd = 0.0;
-                $results = is_array($bucket['results'] ?? null) ? $bucket['results'] : [];
+            $dailyTotals[$dateKey] = ($dailyTotals[$dateKey] ?? 0.0) + $bucketUsd;
+            $totalSpend += $bucketUsd;
 
-                foreach ($results as $row) {
-                    if (! is_array($row)) {
-                        continue;
-                    }
+            $dayOnly = substr($rawStart, 0, 10);
 
-                    $amount = $row['amount'] ?? null;
+            if ($dayOnly === $todayStr) {
+                $todaySpend += $bucketUsd;
+            }
 
-                    if (is_numeric($amount)) {
-                        // Anthropic cost_report returns USD amounts in cents (lowest currency unit).
-                        $bucketUsd += ((float) $amount) / 100;
-                    }
-                }
-
-                $dailyTotals[$dateKey] = ($dailyTotals[$dateKey] ?? 0.0) + $bucketUsd;
-                $totalSpend += $bucketUsd;
-
-                $dayOnly = substr($rawStart, 0, 10);
-
-                if ($dayOnly === $todayStr) {
-                    $todaySpend += $bucketUsd;
-                }
-
-                if ($dayOnly >= $weekStartStr && $dayOnly <= $todayStr) {
-                    $weekSpend += $bucketUsd;
-                }
+            if ($dayOnly >= $weekStartStr && $dayOnly <= $todayStr) {
+                $weekSpend += $bucketUsd;
             }
         }
 
@@ -518,30 +515,30 @@ class AiUsage
         $cacheReadTokens = 0;
         $cacheWriteTokens = 0;
 
-        $usageResponse = $this->getWithHeaders($provider->anthropicUsageReportUrl(), $headers, $query);
+        $usageResult = $this->fetchAnthropicBuckets($provider->anthropicUsageReportUrl(), $headers, $query);
 
-        if ($usageResponse !== null && $usageResponse->successful()) {
-            $usageBuckets = $usageResponse->json('data');
+        if ($usageResult['status'] === 'ok') {
+            foreach ($usageResult['buckets'] as $bucket) {
+                if (! is_array($bucket)) {
+                    continue;
+                }
 
-            if (is_array($usageBuckets)) {
-                foreach ($usageBuckets as $bucket) {
-                    $results = is_array($bucket['results'] ?? null) ? $bucket['results'] : [];
+                $results = is_array($bucket['results'] ?? null) ? $bucket['results'] : [];
 
-                    foreach ($results as $row) {
-                        if (! is_array($row)) {
-                            continue;
-                        }
+                foreach ($results as $row) {
+                    if (! is_array($row)) {
+                        continue;
+                    }
 
-                        $inputTokens += (int) ($row['uncached_input_tokens'] ?? 0);
-                        $outputTokens += (int) ($row['output_tokens'] ?? 0);
-                        $cacheReadTokens += (int) ($row['cache_read_input_tokens'] ?? 0);
+                    $inputTokens += (int) ($row['uncached_input_tokens'] ?? 0);
+                    $outputTokens += (int) ($row['output_tokens'] ?? 0);
+                    $cacheReadTokens += (int) ($row['cache_read_input_tokens'] ?? 0);
 
-                        $cacheCreation = $row['cache_creation'] ?? null;
+                    $cacheCreation = $row['cache_creation'] ?? null;
 
-                        if (is_array($cacheCreation)) {
-                            $cacheWriteTokens += (int) ($cacheCreation['ephemeral_5m_input_tokens'] ?? 0);
-                            $cacheWriteTokens += (int) ($cacheCreation['ephemeral_1h_input_tokens'] ?? 0);
-                        }
+                    if (is_array($cacheCreation)) {
+                        $cacheWriteTokens += (int) ($cacheCreation['ephemeral_5m_input_tokens'] ?? 0);
+                        $cacheWriteTokens += (int) ($cacheCreation['ephemeral_1h_input_tokens'] ?? 0);
                     }
                 }
             }
@@ -658,6 +655,55 @@ class AiUsage
         } catch (ConnectionException) {
             return null;
         }
+    }
+
+    /**
+     * Fetch paginated buckets from Anthropic Admin report endpoints.
+     *
+     * @param  array<string, string>  $headers
+     * @param  array<string, mixed>  $query
+     * @return array{status: string, buckets: list<mixed>}
+     */
+    private function fetchAnthropicBuckets(string $url, array $headers, array $query): array
+    {
+        $buckets = [];
+        $page = null;
+
+        for ($attempt = 0; $attempt < 10; $attempt++) {
+            $params = $page !== null ? [...$query, 'page' => $page] : $query;
+            $response = $this->getWithHeaders($url, $headers, $params);
+
+            if ($response === null) {
+                return ['status' => 'connection_error', 'buckets' => []];
+            }
+
+            if (in_array($response->status(), [401, 403], true)) {
+                return ['status' => 'unauthorized', 'buckets' => []];
+            }
+
+            if (! $response->successful()) {
+                return ['status' => 'error', 'buckets' => []];
+            }
+
+            $data = $response->json('data');
+
+            if (is_array($data)) {
+                foreach ($data as $bucket) {
+                    $buckets[] = $bucket;
+                }
+            }
+
+            $hasMore = (bool) $response->json('has_more');
+            $nextPage = $response->json('next_page');
+
+            if (! $hasMore || ! is_string($nextPage) || $nextPage === '') {
+                break;
+            }
+
+            $page = $nextPage;
+        }
+
+        return ['status' => 'ok', 'buckets' => $buckets];
     }
 
     /**

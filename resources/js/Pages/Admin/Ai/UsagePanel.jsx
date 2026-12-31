@@ -1,16 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarClock, Clock, Filter, RefreshCw, RotateCcw, Search, Wallet } from 'lucide-react';
-import DatePicker from '../../../Components/DatePicker';
-import { formatSiteDate, formatSiteDateTime } from '../../../utils/date';
-
-const PRESETS = [
-    ['24h', 'Son 24 saat'],
-    ['today', 'Bugün'],
-    ['7d', 'Son 7 gün'],
-    ['30d', 'Son 30 gün'],
-    ['month', 'Bu ay'],
-    ['custom', 'Özel tarih-saat'],
-];
+import { Search, Wallet } from 'lucide-react';
+import { formatSiteDate } from '../../../utils/date';
+import RangeFilterBar, { monthStartIsoDate, todayIsoDate } from './RangeFilterBar';
 
 const STATUS_FILTERS = [
     ['all', 'Tümü'],
@@ -18,23 +9,6 @@ const STATUS_FILTERS = [
     ['skipped', 'Bilgi / Bakiye yok'],
     ['error', 'Hata'],
 ];
-
-const todayIsoDate = () => {
-    const now = new Date();
-    const y = now.getFullYear();
-    const m = String(now.getMonth() + 1).padStart(2, '0');
-    const d = String(now.getDate()).padStart(2, '0');
-    return `${y}-${m}-${d}`;
-};
-
-const monthStartIsoDate = () => {
-    const now = new Date();
-    const y = now.getFullYear();
-    const m = String(now.getMonth() + 1).padStart(2, '0');
-    return `${y}-${m}-01`;
-};
-
-const timeInputClass = 'rounded-lg border border-site-border bg-site-bg px-3 py-2 text-sm text-slate-100 focus:border-site-accent outline-none transition-colors';
 
 function UsageSkeleton() {
     return (
@@ -90,26 +64,19 @@ export default function UsagePanel({ adminPrefix }) {
 
     const buildParams = (nextPreset = preset, customRange = null) => {
         if (nextPreset === 'custom') {
-            const fd = customRange?.fromDate ?? fromDate;
-            const ft = customRange?.fromTime ?? fromTime;
-            const td = customRange?.toDate ?? toDate;
-            const tt = customRange?.toTime ?? toTime;
-
             return {
                 preset: 'custom',
-                from: `${fd} ${ft || '00:00'}`,
-                to: `${td} ${tt || '23:59'}`,
+                from: `${customRange?.fromDate ?? fromDate} ${(customRange?.fromTime ?? fromTime) || '00:00'}`,
+                to: `${customRange?.toDate ?? toDate} ${(customRange?.toTime ?? toTime) || '23:59'}`,
             };
         }
 
         return { preset: nextPreset };
     };
 
-    const cacheKeyFor = (params) => JSON.stringify(params);
-
     const load = async (nextPreset = preset, customRange = null, { force = false } = {}) => {
         const params = buildParams(nextPreset, customRange);
-        const key = cacheKeyFor(params);
+        const key = JSON.stringify(params);
 
         if (!force && cacheRef.current[key]) {
             setError('');
@@ -229,120 +196,26 @@ export default function UsagePanel({ adminPrefix }) {
 
     return (
         <div className="space-y-4">
-            {/* Filter Toolbar */}
-            <section className="relative overflow-hidden space-y-4 rounded-2xl border border-site-border bg-site-card p-4">
-                {busy && (
-                    <div className="absolute inset-x-0 top-0 h-0.5 overflow-hidden bg-site-accent/20">
-                        <div className="h-full w-1/3 bg-site-accent animate-progressSlide" />
-                    </div>
-                )}
-
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex flex-wrap items-center gap-2 text-sm text-slate-300">
-                        <CalendarClock className="h-4 w-4 text-site-accent" />
-                        <span className="font-medium text-white">Tarih ve saat filtresi</span>
-                        {usage?.range?.label && (
-                            <span className="rounded-full bg-site-bg px-2.5 py-0.5 text-[11px] font-medium text-slate-300 transition-colors">
-                                {usage.range.label}
-                                {usage.range.bucket === '1h' ? ' · Saatlik' : ' · Günlük'}
-                            </span>
-                        )}
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-xs text-slate-400">
-                            {usage?.fetched_at ? `Son okuma: ${formatSiteDateTime(usage.fetched_at)}` : 'Bakiyeler servislerden okunur.'}
-                        </span>
-                        <button
-                            type="button"
-                            onClick={resetFilters}
-                            disabled={busy}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-site-border px-3 py-1.5 text-xs text-slate-300 transition-all duration-150 hover:border-site-accent hover:text-white active:scale-[0.97] disabled:opacity-50"
-                        >
-                            <RotateCcw className="h-3.5 w-3.5" />
-                            <span>Sıfırla</span>
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => load(preset, null, { force: true })}
-                            disabled={busy}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-site-border bg-site-bg px-3 py-1.5 text-xs font-medium text-slate-100 transition-all duration-150 hover:border-site-accent active:scale-[0.97] disabled:opacity-50"
-                        >
-                            <RefreshCw className={`h-3.5 w-3.5 ${busy ? 'animate-spin' : ''}`} />
-                            <span>{busy ? 'Okunuyor...' : 'Yenile'}</span>
-                        </button>
-                    </div>
-                </div>
-
-                {/* Quick presets */}
-                <div className="flex flex-wrap gap-1.5">
-                    {PRESETS.map(([id, label]) => (
-                        <button
-                            key={id}
-                            type="button"
-                            onClick={() => selectPreset(id)}
-                            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all duration-150 active:scale-[0.97] ${preset === id ? 'bg-site-accent text-slate-950 shadow-sm' : 'border border-site-border bg-site-bg/70 text-slate-300 hover:border-site-accent/60 hover:text-white'}`}
-                        >
-                            {label}
-                        </button>
-                    ))}
-                </div>
-
-                {/* Custom date & time range */}
-                {preset === 'custom' && (
-                    <div className="space-y-3 rounded-xl border border-site-border bg-site-bg/50 p-3.5 transition-all duration-200">
-                        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                            <div className="space-y-1.5">
-                                <span className="block text-xs font-medium text-slate-400">Başlangıç (Tarih &amp; Saat)</span>
-                                <div className="grid grid-cols-[1fr_7.5rem] gap-2">
-                                    <DatePicker value={fromDate} onChange={setFromDate} placeholder="Başlangıç tarihi" />
-                                    <div className="relative flex items-center">
-                                        <Clock className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-slate-500" />
-                                        <input
-                                            type="time"
-                                            value={fromTime}
-                                            onChange={(event) => setFromTime(event.target.value)}
-                                            className={`${timeInputClass} w-full pl-8`}
-                                            aria-label="Başlangıç saati"
-                                        />
-                                    </div>
-                                </div>
-                            </div>
-                            <div className="space-y-1.5">
-                                <span className="block text-xs font-medium text-slate-400">Bitiş (Tarih &amp; Saat)</span>
-                                <div className="grid grid-cols-[1fr_7.5rem] gap-2">
-                                    <DatePicker value={toDate} onChange={setToDate} placeholder="Bitiş tarihi" />
-                                    <div className="relative flex items-center">
-                                        <Clock className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-slate-500" />
-                                        <input
-                                            type="time"
-                                            value={toTime}
-                                            onChange={(event) => setToTime(event.target.value)}
-                                            className={`${timeInputClass} w-full pl-8`}
-                                            aria-label="Bitiş saati"
-                                        />
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                            <p className="text-xs text-slate-500">
-                                Saatler Türkiye saatine (Europe/Istanbul) göre alınır. 48 saat ve altındaki aralıklarda saatlik kırılım istenir.
-                            </p>
-                            <button
-                                type="button"
-                                onClick={applyCustomRange}
-                                disabled={busy}
-                                className="inline-flex items-center gap-2 rounded-lg bg-site-accent px-4 py-2 text-xs font-bold text-slate-950 transition-all duration-150 hover:bg-site-accent-hover active:scale-[0.97] disabled:opacity-50"
-                            >
-                                <Filter className="h-3.5 w-3.5" />
-                                <span>Aralığı uygula</span>
-                            </button>
-                        </div>
-                        {filterError && <p className="text-xs text-rose-300">{filterError}</p>}
-                    </div>
-                )}
-
-                {/* Status & search row */}
+            <RangeFilterBar
+                preset={preset}
+                onSelectPreset={selectPreset}
+                fromDate={fromDate}
+                setFromDate={setFromDate}
+                fromTime={fromTime}
+                setFromTime={setFromTime}
+                toDate={toDate}
+                setToDate={setToDate}
+                toTime={toTime}
+                setToTime={setToTime}
+                onApplyCustom={applyCustomRange}
+                onReset={resetFilters}
+                onRefresh={() => load(preset, null, { force: true })}
+                busy={busy}
+                filterError={filterError}
+                range={usage?.range}
+                fetchedAt={usage?.fetched_at}
+                fallbackText="Bakiyeler servislerden okunur."
+            >
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t border-site-border pt-3">
                     <div className="flex flex-wrap gap-1.5">
                         {STATUS_FILTERS.map(([id, label]) => (
@@ -367,13 +240,7 @@ export default function UsagePanel({ adminPrefix }) {
                         />
                     </div>
                 </div>
-
-                {usage?.range?.from && usage?.range?.to && (
-                    <p className="text-xs text-slate-500">
-                        Aktif aralık: <span className="text-slate-300">{formatSiteDateTime(usage.range.from)}</span> — <span className="text-slate-300">{formatSiteDateTime(usage.range.to)}</span>
-                    </p>
-                )}
-            </section>
+            </RangeFilterBar>
 
             {error && (
                 <p className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-200">{error}</p>
@@ -383,7 +250,6 @@ export default function UsagePanel({ adminPrefix }) {
                 <UsageSkeleton />
             ) : (
                 <div className={`space-y-4 transition-opacity duration-200 ${busy ? 'opacity-60 pointer-events-none' : 'opacity-100'}`}>
-                    {/* Summary KPI Strip */}
                     {summary && (
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                             <div className="rounded-xl border border-site-border bg-site-card p-4 transition-colors hover:border-slate-600">
