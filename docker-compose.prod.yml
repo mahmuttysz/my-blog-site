@@ -28,9 +28,13 @@ services:
       DB_DATABASE: "${DB_DATABASE:-portfolio_db}"
       DB_USERNAME: "${DB_USERNAME:-portfolio_user}"
       DB_PASSWORD: "${DB_PASSWORD:?DB_PASSWORD is required}"
-      SESSION_DRIVER: database
-      CACHE_STORE: database
-      QUEUE_CONNECTION: database
+      SESSION_DRIVER: "${SESSION_DRIVER:-database}"
+      CACHE_STORE: "${CACHE_STORE:-database}"
+      QUEUE_CONNECTION: "${QUEUE_CONNECTION:-database}"
+      REDIS_CLIENT: "${REDIS_CLIENT:-phpredis}"
+      REDIS_HOST: "${REDIS_HOST:-redis_server}"
+      REDIS_PASSWORD: "${REDIS_PASSWORD:-}"
+      REDIS_PORT: "${REDIS_PORT:-6379}"
       RUN_MIGRATIONS: "true"
       SEED_DATABASE: "${SEED_DATABASE:-false}"
     volumes:
@@ -85,6 +89,12 @@ services:
       DB_DATABASE: "${DB_DATABASE:-portfolio_db}"
       DB_USERNAME: "${DB_USERNAME:-portfolio_user}"
       DB_PASSWORD: "${DB_PASSWORD:?DB_PASSWORD is required}"
+      CACHE_STORE: "${CACHE_STORE:-database}"
+      QUEUE_CONNECTION: "${QUEUE_CONNECTION:-database}"
+      REDIS_CLIENT: "${REDIS_CLIENT:-phpredis}"
+      REDIS_HOST: "${REDIS_HOST:-redis_server}"
+      REDIS_PASSWORD: "${REDIS_PASSWORD:-}"
+      REDIS_PORT: "${REDIS_PORT:-6379}"
       RUN_MIGRATIONS: "false"
       SEED_DATABASE: "false"
     volumes:
@@ -123,7 +133,12 @@ services:
       DB_DATABASE: "${DB_DATABASE:-portfolio_db}"
       DB_USERNAME: "${DB_USERNAME:-portfolio_user}"
       DB_PASSWORD: "${DB_PASSWORD:?DB_PASSWORD is required}"
-      QUEUE_CONNECTION: database
+      CACHE_STORE: "${CACHE_STORE:-database}"
+      QUEUE_CONNECTION: "${QUEUE_CONNECTION:-database}"
+      REDIS_CLIENT: "${REDIS_CLIENT:-phpredis}"
+      REDIS_HOST: "${REDIS_HOST:-redis_server}"
+      REDIS_PASSWORD: "${REDIS_PASSWORD:-}"
+      REDIS_PORT: "${REDIS_PORT:-6379}"
       RUN_MIGRATIONS: "false"
       SEED_DATABASE: "false"
     volumes:
