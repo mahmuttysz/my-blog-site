@@ -27,6 +27,7 @@ export default function Footer({ profile, lang, socials = [] }) {
                     {privacyActive && (
                         <Link
                             href={isTr ? '/gizlilik' : '/privacy'}
+                            prefetch
                             className="inline-flex text-xs font-mono text-site-muted hover:text-site-accent transition-colors"
                         >
                             {isTr ? 'Gizlilik' : 'Privacy'}

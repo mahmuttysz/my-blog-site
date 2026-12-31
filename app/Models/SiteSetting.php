@@ -18,11 +18,51 @@ class SiteSetting extends Model
         'value' => 'json',
     ];
 
+    protected static function booted(): void
+    {
+        static::saved(fn (self $setting) => static::forgetFromRequest($setting->key));
+        static::deleted(fn (self $setting) => static::forgetFromRequest($setting->key));
+    }
+
+    protected static function forgetFromRequest(string $key): void
+    {
+        if (! app()->bound('request')) {
+            return;
+        }
+
+        $request = request();
+        $cache = $request->attributes->get('_site_settings', []);
+        if (is_array($cache) && array_key_exists($key, $cache)) {
+            unset($cache[$key]);
+            $request->attributes->set('_site_settings', $cache);
+        }
+    }
+
     public static function get(string $key, mixed $default = null): mixed
     {
-        $setting = static::where('key', $key)->first();
+        $request = app()->bound('request') ? request() : null;
+        if ($request !== null) {
+            $cache = $request->attributes->get('_site_settings', []);
+            if (is_array($cache) && array_key_exists($key, $cache)) {
+                $entry = $cache[$key];
 
-        return $setting ? $setting->value : $default;
+                return $entry['found'] ? $entry['value'] : $default;
+            }
+        }
+
+        $setting = static::where('key', $key)->first();
+        $entry = [
+            'found' => $setting !== null,
+            'value' => $setting?->value,
+        ];
+
+        if ($request !== null) {
+            $cache = $request->attributes->get('_site_settings', []);
+            $cache[$key] = $entry;
+            $request->attributes->set('_site_settings', $cache);
+        }
+
+        return $entry['found'] ? $entry['value'] : $default;
     }
 
     /**

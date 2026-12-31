@@ -50,7 +50,10 @@ services:
   # Nginx Web Server
   # ==========================================
   web:
-    image: nginx:1.31.11-alpine
+    build:
+      context: .
+      dockerfile: docker/nginx/Dockerfile
+    image: portfolio-web
     container_name: portfolio_web
     restart: unless-stopped
     ports:

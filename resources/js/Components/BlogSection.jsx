@@ -16,6 +16,7 @@ export default function BlogSection({ blogs = [], lang }) {
                     </h2>
                     <Link
                         href={isTr ? '/blog' : '/blog?lang=en'}
+                        prefetch
                         className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-mono font-semibold text-site-accent hover:text-site-accent-hover transition-colors group shrink-0"
                     >
                         <span>{isTr ? 'Tüm Blog Yazıları' : 'All Blog Posts'}</span>
