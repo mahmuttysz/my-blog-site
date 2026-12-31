@@ -44,7 +44,19 @@ RUN docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
         bcmath \
         gd \
         zip \
-        intl
+        intl \
+    && apk add --no-cache --virtual .build-deps $PHPIZE_DEPS \
+    && curl -fsSL https://github.com/phpredis/phpredis/archive/refs/tags/6.4.0.tar.gz -o /tmp/phpredis.tar.gz \
+    && tar -xzf /tmp/phpredis.tar.gz -C /tmp \
+    && cd /tmp/phpredis-6.4.0 \
+    && phpize \
+    && ./configure \
+    && make -j$(nproc) \
+    && make install \
+    && docker-php-ext-enable redis \
+    && cd / \
+    && rm -rf /tmp/phpredis.tar.gz /tmp/phpredis-6.4.0 \
+    && apk del .build-deps
 
 # Install Composer
 COPY --from=composer:2.11.4 /usr/bin/composer /usr/bin/composer
